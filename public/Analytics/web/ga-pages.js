@@ -475,7 +475,7 @@ function audiences(){
     const q=(document.querySelector('.aud-table-search')?.value||'').toLowerCase();
     const filtered=rows.filter(r=>r[0].toLowerCase().includes(q));
     const body=document.querySelector('[data-aud-table-body]');if(!body)return;
-    body.innerHTML=filtered.map((r,i)=>'<tr><td><span class="aud-rank">'+(i+1)+'.</span><span class="aud-dim-link">'+r[0]+'</span></td><td>'+fmt(r[1])+'</td><td><div class="aud-percent"><div class="aud-percent-bar" style="width:'+Math.max(2,r[2]*1.55)+'px"></div><span>'+r[2].toFixed(2)+'%</span></div></td></tr>').join('');
+    body.innerHTML=filtered.map((r,i)=>'<tr><td><span class="aud-rank">'+(i+1)+'.</span><span class="aud-dim-link">'+r[0]+'</span></td><td>'+fmt(r[1])+'</td><td><div class="aud-percent"><div class="aud-percent-bar" style="width:'+Math.max(2,r[2]*1.55)+'px"></div></div></td></tr>').join('');
     const title=document.querySelector('[data-aud-table-title]');if(title)title.textContent=state.dim;
     const firstHead=document.querySelector('.aud-table thead th:first-child');if(firstHead)firstHead.textContent=state.dim;
   };
