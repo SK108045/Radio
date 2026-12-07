@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test:domain-payment": "node --test tests/domain-payment.test.cjs",
     "test:sales": "node scripts/test-sales.cjs",
+    "test:artist-manager": "node --test tests/artist-manager.test.cjs",
     "migrate:sales": "node scripts/migrate-sales.cjs",
     "typecheck": "tsc --noEmit",
     "reconcile:sales": "node scripts/reconcile-sales.cjs"
