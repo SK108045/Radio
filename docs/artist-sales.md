@@ -14,33 +14,11 @@ The original animated introduction and artist profiles are restored from Git his
 
 ## Artist signup
 
-Give each artist its corresponding URL:
+The staff manager creates an artist identity and shares its private signup URL. Every unclaimed artist uses the same form: enter a Kenyan phone number, choose a password of 10–128 characters, and confirm the password. **No SMS or phone-verification code is sent during signup.** The database atomically claims the artist once, enforces unique phone numbers, and stores a salted scrypt password hash. The artist then signs in at `/sales/login` with that phone number and password.
 
-- `/sales/sign-up/Metro_Stunna/` (lowercase `/sales/sign-up/metro_stunna/` also works)
-- `/sales/sign-up/swatt/`
-- `/sales/sign-up/kapitani/`
+The signup URL is the invitation. Anyone who obtains an unclaimed artist's URL could claim it first, so share links privately with the intended artist. A link stops working as soon as the account is claimed. The separate DJ Kid Kev invite flow continues to require its private invite token.
 
-Kapitani's signup has three steps: request the SMS code, verify that code, then choose a password of 10–128 characters and confirm it. Metro_Stunna, swatt and Test_Artist use phone number + password + confirmation without SMS for their one-time registration, while their `demo_signup_enabled` flag is active. Password inputs are hidden until verification succeeds. The server also requires an HttpOnly signed verification cookie before claiming the account, so bypassing the UI cannot skip verification. Phone/code inputs retain their values after errors. Confirmed SMS requests can be reused for 60 seconds to avoid duplicate sends; the form shows a resend countdown. Definitive gateway rejections refund send limits, while ambiguous network failures retain their reservation. Sender/type/request fields match the working root Sozuri example. Safe provider error codes and message IDs are recorded without logging OTPs or credentials. The phone is taken from the verified challenge, not a separate client field. A row lock consumes the signup exactly once. Legacy artist IDs for Swat and Metro Stunna are preserved; Kapitani has its own ID. Existing unrelated artists remain in the database but cannot register in this flow. The old insecure credentials are invalidated and the plaintext password column is dropped.
-
-Login is phone + password. Passwords use salted scrypt hashes. HttpOnly cookies contain random opaque session identifiers; the server checks hashed identifiers in the database. Settings allow verified phone and password changes with the current password and revoke old sessions. The original identity is immutable.
-
-## Temporary Metro demo signup
-
-Migration `202610070004_metro_demo_signup.sql` enables phone + password + confirmation signup for Metro_Stunna only, at `/sales/sign-up/metro_stunna/`. It creates no account until the artist submits that form, hashes the password normally and atomically consumes the one-time link. The registry's `demo_signup_enabled` flag is cleared on successful signup. Kapitani still requires verified SMS, and Settings phone changes still require verification. Swatt uses the same no-SMS registration after migration `202610130001_swatt_no_sms_signup.sql`. To disable the exception before signup, set `demo_signup_enabled=false` for `slug='metro_stunna'` through a trusted database connection. The server checks this flag; browser input cannot enable the bypass.
-
-Migration `202610070005_test_demo_signup.sql` also enables the same phone + password + confirmation form for the unclaimed Test_Artist at `/sales/sign-up/test_artist/`, without an SMS code. Its separate server-only claim function checks the test identity and atomically disables the demo flag on successful signup. It does not reset existing accounts, change Metro's behavior or bypass verification for Swatt/Kapitani.
-
-## Swatt signup without SMS
-
-Migration `202610130001_swatt_no_sms_signup.sql` enables the same one-time phone + password + confirmation form for the existing `swatt` registry entry at `/sales/sign-up/swatt/`. The server uses a Swatt-specific database claim function under a row lock; the flag turns off when the account is claimed. It does not reset Swatt's existing credentials or enable this flow for Kapitani. Once claimed, Swatt signs in at `/sales/login` with the registered phone and password, without an SMS code. If Swatt is already claimed, nothing changes about the existing login.
-
-**Security:** this one-time signup URL is not identity verification; anyone who claims an unclaimed Swatt account first controls it. Only enable this approach if the link is privately shared and promptly claimed. To disable before it is used, set `demo_signup_enabled=false` for `slug='swatt'` from a trusted database connection.
-
-## Experiment account
-
-Use `/sales/sign-up/test_artist/` to claim **Test_Artist** with your own phone number, password and password confirmation. Its demo signup skips SMS verification, as Metro’s demo signup does. After successful signup the link becomes unusable; subsequent login uses your chosen phone number and password. No pre-created login, generated default password, sample music or fake receipts are supplied.
-
-The registry marks this identity `is_test=true`. Production artists remain separate from the Test_Artist identity. Published Test_Artist uploads also appear on `/dj-mix-sales` so the demo exercises the public sales experience. Upload your own audio from the test portal: its real sales card appears on the public page and under **Try the sales experience** in the portal. Preview, Swifta checkout, private 12-hour playback, credential settings and sales reporting use the same implementation as the production artists. A KSh 1 track can be used for a small purchase, but M-Pesa payments are **real charges**, not simulated transactions. Confirmed test purchases credit only Test_Artist and never any production artist.
+Changing an artist's phone number later in Settings still requires the current password and SMS verification. This protects phone changes without making Sozuri availability a blocker for new artist registration.
 
 ## Uploads and listening
 
@@ -68,7 +46,7 @@ If Swifta accepts a charge but its initiation response loses the checkout ID, th
 
 Coverage includes verified single-use signup, phone login, password hashes, forged-session rejection, owner isolation, immutable tracks, publishing, 30-second clip duration, private playback authorization, owner-only deletion, removal from portal/public listings, retained receipts and purchased access after deletion, STK deduplication, pending/failed/mismatched/forged payment rejection, concurrent callback idempotency, exact artist accounting, receipt reuse rejection, rollback/retry, browser isolation, expiry, credential changes, session revocation and anonymous table/storage denial. The Playwright test drives the real Next.js frontend through signup, upload, preview, confirmed purchase, full playback, reload, isolated browser denial, and artist reporting using the isolated database. The test artist checks additionally exercise its one-time phone/password signup without SMS through the real UI, verify its password hash, exercise its uploaded sales cards and payments, and verify its real tracks appear on the public catalog with payment access preserved. Chrome is required (`CHROME_PATH`, default `/usr/bin/google-chrome`). It uses `next dev --webpack` on port 3117. The standalone TUS test interrupts a 13 MiB file and resumes at 6 MiB without duplicating its bytes.
 
-After deployment, verify one real artist signup with SMS, one real audio upload/resume, and a low-value Swifta payment in your own browser. Check the exact receipt in that artist's portal, reload playback, verify another browser is locked, then test expiry. Do not claim production SMS or payment confirmation from mocked local tests.
+After deployment, verify one real artist signup using only phone + password (no SMS prompt), one real audio upload/resume, and a low-value Swifta payment in your own browser. Check the exact receipt in that artist's portal, reload playback, verify another browser is locked, then test expiry. Do not claim production SMS or payment confirmation from mocked local tests.
 
 
 ## Staff artist manager
@@ -77,7 +55,7 @@ Open `/sales/artist-manager`. This is a separate staff-only page; it is not link
 
 The staff member enters the artist's stage name and a URL slug. The database function `sales_create_artist` creates the `artists` identity and `sales_artist_registry` row atomically. The page then shows a one-time signup URL that can be copied and sent to the artist. The manager can see whether each artist is still waiting to sign up or has claimed their account.
 
-New artists use the normal verified signup flow: they enter their Kenyan phone number, receive and verify the SMS code, then choose a password (10–128 characters). The password is stored as a salted scrypt hash. They subsequently sign in at `/sales/login` with their phone number and password, and land in the same artist dashboard as existing artists. The staff manager does not set, view, or distribute an artist password.
+New artists use the same direct signup form: Kenyan phone number, password (10–128 characters), and password confirmation. No SMS is sent during signup. The password is stored as a salted scrypt hash. The artist then signs in at `/sales/login` with their phone number and password and lands in the same dashboard as existing artists. The staff manager does not set, view, or distribute an artist password.
 
 Artist slugs are constrained to lowercase letters and numbers separated by single underscores. A signup URL works only while its matching registry row exists and has not been claimed. The existing fixed artist identities and their current accounts are preserved. New artists are production identities (not test artists) and their sales/uploads are associated with the new immutable artist ID.
 
