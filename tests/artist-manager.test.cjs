@@ -37,6 +37,7 @@ test('new artist slugs are URL-safe and normalized', () => {
   assert.equal(artistSlug('artist__name'), null)
   assert.equal(artistSlug('../artist'), null)
   assert.equal(artistSlug(''), null)
+  assert.equal(artistSlug('a'.repeat(81)), null)
 })
 
 test('staff manager signs a scoped HttpOnly session and rejects tampering', async () => {
