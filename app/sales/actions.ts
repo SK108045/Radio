@@ -2,7 +2,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { adminDb, requireData, rateLimit } from '@/lib/supabase-admin'
 import { setSession, setCloudflareSession, clearSession, getSession } from '@/lib/auth'
-import { artistSlug, hashPassword, verifyPassword, otpDigest, validPassword, digest } from '@/lib/sales-security'
+import { artistSlug, hashPassword, verifyPassword, otpDigest, validPassword, digest, verifyArtistInviteToken } from '@/lib/sales-security'
 import { normalizePhone } from '@/lib/domain-payment'
 import { sendVerificationSms, SozuriSmsError } from '@/lib/sozuri'
 import { redirect } from 'next/navigation'
@@ -12,11 +12,12 @@ type ActionResult = { error?: string; success?: string; challengeId?: string; ve
 type ActionState = ActionResult | null
 const value = (form: FormData, name: string) => String(form.get(name) || '')
 const failure = (e: unknown): ActionResult => ({ error: e instanceof Error ? e.message : 'The request could not be completed.' })
-async function registry(slug: string) {
+async function registry(slug: string, inviteToken: string) {
   const valid = artistSlug(slug)
   if (!valid) throw new Error('Signup link is unavailable.')
   const row = requireData(await adminDb().from('sales_artist_registry').select('*').eq('slug', valid).single())
   if (row.claimed_at) throw new Error('This artist has already signed up. Please sign in.')
+  if (!verifyArtistInviteToken(inviteToken, row.invite_token_hash)) throw new Error('This private signup link is invalid or has expired. Ask the artist manager for a new link.')
   return row
 }
 async function issueOtp(artistId: string, phone: string, purpose: 'signup' | 'phone-change'): Promise<ActionResult> {
@@ -64,7 +65,8 @@ export async function signupAction(slug: string, _state: ActionState, form: Form
       })
       await setCloudflareSession(result.session.token)
     } else {
-      const a = await registry(slug)
+      const inviteToken = value(form, 'inviteToken')
+      const a = await registry(slug, inviteToken)
       await rateLimit(`signup-artist:${a.artist_id}`, 8, 900)
       await rateLimit(`signup-phone:${digest(phone)}`, 5, 900)
       const passwordHash = await hashPassword(password)
@@ -72,6 +74,7 @@ export async function signupAction(slug: string, _state: ActionState, form: Form
         p_slug: a.slug,
         p_phone: phone,
         p_password_hash: passwordHash,
+        p_invite_token_hash: digest(inviteToken),
       })
       if (result.error) {
         if (result.error.code === '23505') throw new Error('This phone number is already registered.')
