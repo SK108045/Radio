@@ -75,7 +75,7 @@ export async function middleware(request: NextRequest) {
     return protectAnalytics(request)
   }
 
-  if (path === '/sales/login' || path.startsWith('/sales/sign-up/')) return NextResponse.next()
+  if (path === '/sales/login' || path === '/sales/artist-manager' || path.startsWith('/sales/sign-up/')) return NextResponse.next()
   if (!request.cookies.get('sales_session')) return NextResponse.redirect(new URL('/sales/login', request.url))
   // Authentication is checked against the database by every protected page/action.
   return NextResponse.next()
