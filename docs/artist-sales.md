@@ -16,7 +16,7 @@ The original animated introduction and artist profiles are restored from Git his
 
 The staff manager creates an artist identity and shares its private signup URL. Every unclaimed artist uses the same form: enter a Kenyan phone number, choose a password of 10â€“128 characters, and confirm the password. **No SMS or phone-verification code is sent during signup.** The database atomically claims the artist once, enforces unique phone numbers, and stores a salted scrypt password hash. The artist then signs in at `/sales/login` with that phone number and password.
 
-The signup URL is the invitation. Anyone who obtains an unclaimed artist's URL could claim it first, so share links privately with the intended artist. A link stops working as soon as the account is claimed. The separate DJ Kid Kev invite flow continues to require its private invite token.
+The signup URL contains a random, one-time invitation token. Only someone with that private URL can claim the unclaimed artist identity. The database stores only a SHA-256 hash of the token, rejects expired or replaced links, and clears the token after a successful claim. Share links privately. The manager can generate a replacement link for an artist who has not signed up yet; doing so invalidates the previous link. The separate DJ Kid Kev invite flow continues to require its private invite token.
 
 Changing an artist's phone number later in Settings still requires the current password and SMS verification. This protects phone changes without making Sozuri availability a blocker for new artist registration.
 
@@ -59,4 +59,4 @@ New artists use the same direct signup form: Kenyan phone number, password (10â€
 
 Artist slugs are constrained to lowercase letters and numbers separated by single underscores. A signup URL works only while its matching registry row exists and has not been claimed. The existing fixed artist identities and their current accounts are preserved. New artists are production identities (not test artists) and their sales/uploads are associated with the new immutable artist ID.
 
-Apply `supabase/migrations/202612070001_artist_manager.sql` after the existing artist sales migrations. The migration runner includes the November artist and payout migrations and the new manager migration. Configure the staff secret and deploy the app before handing out access to the manager.
+Apply `supabase/migrations/202612070001_artist_manager.sql`, `202612070002_artist_signup_without_sms.sql`, and `202612070003_private_artist_invites.sql` after the existing artist sales migrations. The migration runner includes the November artist and payout migrations plus these manager and signup migrations. Configure the staff secret and deploy the app before handing out access to the manager.
