@@ -9,7 +9,7 @@ export const ARTISTS = { metro_stunna: 'Metro_Stunna', swatt: 'swatt', kapitani:
 // helper only validates the URL-safe slug format.
 export function artistSlug(value: string) {
   const slug = value.trim().toLowerCase()
-  return /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(slug) ? slug : null
+  return slug.length <= 80 && /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(slug) ? slug : null
 }
 
 export function opaqueToken() { return randomBytes(32).toString('base64url') }
