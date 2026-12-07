@@ -270,7 +270,6 @@ export function ArtistManagerDashboard({ artists }: { artists: ManagedArtist[] }
             ) : (
               <div className="space-y-3">
                 {artists.map(artist => {
-                  const signupPath = `/sales/sign-up/${artist.slug}`
                   const isClaimed = Boolean(artist.claimed_at)
                   return (
                     <div key={artist.artist_id} className="rounded-xl border border-border bg-background p-4">
