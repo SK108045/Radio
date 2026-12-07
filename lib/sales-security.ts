@@ -3,7 +3,15 @@ import { randomBytes, scrypt as scryptCallback, timingSafeEqual, createHash, cre
 import { promisify } from 'node:util'
 const scrypt = promisify(scryptCallback)
 export const ARTISTS = { metro_stunna: 'Metro_Stunna', swatt: 'swatt', kapitani: 'Kapitani', ethics_entertainment: 'Ethics Entertainment', djkidkev: 'djkidkev', test_artist: 'Test_Artist' } as const
-export function artistSlug(value: string) { const slug = value.toLowerCase(); return Object.hasOwn(ARTISTS, slug) ? slug as keyof typeof ARTISTS : null }
+
+// New artists are registered in sales_artist_registry by the staff manager.
+// The database lookup on the signup page remains the source of truth; this
+// helper only validates the URL-safe slug format.
+export function artistSlug(value: string) {
+  const slug = value.trim().toLowerCase()
+  return /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(slug) ? slug : null
+}
+
 export function opaqueToken() { return randomBytes(32).toString('base64url') }
 export function digest(value: string) { return createHash('sha256').update(value).digest('hex') }
 export function otpDigest(id: string, code: string) {
