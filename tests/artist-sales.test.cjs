@@ -36,7 +36,7 @@ test.before(async()=>{
  sql=new Client({connectionString:u.toString()});await sql.connect()
  let schema=fs.readFileSync(path.join(__dirname,'sales-schema-fixture.sql'),'utf8').replace(/CREATE ROLE (anon|authenticated|service_role)( BYPASSRLS)?;/g,(_,role,option='')=>`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='${role}') THEN CREATE ROLE ${role}${option}; END IF; END $$;`)
  await sql.query(schema)
- for(const name of ['202610070001_artist_sales.sql','202610070002_test_artist.sql','202610070003_signup_verification.sql','202610070004_metro_demo_signup.sql','202610070005_test_demo_signup.sql','202610130001_swatt_no_sms_signup.sql','202612070002_artist_signup_without_sms.sql'])await sql.query(fs.readFileSync(path.join(root,'supabase/migrations',name),'utf8'))
+ for(const name of ['202610070001_artist_sales.sql','202610070002_test_artist.sql','202610070003_signup_verification.sql','202610070004_metro_demo_signup.sql','202610070005_test_demo_signup.sql','202610130001_swatt_no_sms_signup.sql','202612070002_artist_signup_without_sms.sql','202612070003_private_artist_invites.sql'])await sql.query(fs.readFileSync(path.join(root,'supabase/migrations',name),'utf8'))
  const role='radio_test_auth_'+process.pid
  await control.query(`CREATE ROLE ${role} LOGIN NOINHERIT`);await control.query(`GRANT anon,authenticated,service_role TO ${role}`)
  u.username=role;u.password='';port=Number(process.env.SALES_TEST_POSTGREST_PORT||55438)
@@ -64,6 +64,7 @@ test.before(async()=>{
   throw new Error('Unexpected network request: '+u.origin+u.pathname)
  }
  security=load(path.join(root,'lib/sales-security.ts'));admin=load(path.join(root,'lib/supabase-admin.ts'));actions=load(path.join(root,'app/sales/actions.ts'))
+ for(const slug of ['metro_stunna','swatt','kapitani','test_artist'])await dbQuery('UPDATE sales_artist_registry SET invite_token_hash=$1 WHERE slug=$2',[security.digest('A'.repeat(43)),slug])
  // Signed URL fetching is streamed to real FFmpeg; intercept before JSON signing route.
  const wrapped=global.fetch;global.fetch=async(input,options={})=>{const u=new URL(String(input));if(u.searchParams.has('token')&&signed.has(u.searchParams.get('token'))){const s=signed.get(u.searchParams.get('token'));if(s.expires<=Date.now())return new Response('',{status:403});return new Response(objects.get(s.key),{headers:{'content-type':'audio/mpeg','content-length':String(objects.get(s.key).length)}})}return wrapped(input,options)}
 })
@@ -77,20 +78,20 @@ test.after(async()=>{
 })
 const signup=async(slug,phone,artistJar)=>{
  const beforeSms=sms.size
- const result=await context.run(artistJar,async()=>{try{return await actions.signupAction(slug,null,form({phone,password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}})
+ const result=await context.run(artistJar,async()=>{try{return await actions.signupAction(slug,null,form({inviteToken:'A'.repeat(43),phone,password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}})
  assert.equal(result.url,'/sales',result.error);assert.equal(sms.size,beforeSms,'Artist signup must not send SMS')
 }
 test('Metro signup is a one-time phone/password claim without SMS and supports phone login',async()=>{
  const id='33333333-3333-3333-3333-333333333333',artistJar=jar(),before=sms.size
- const invalid=await context.run(artistJar,()=>actions.signupAction('metro_stunna',null,form({phone:'bad',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'})));assert.match(invalid.error,/valid Kenyan/)
- const mismatch=await context.run(artistJar,()=>actions.signupAction('metro_stunna',null,form({phone:'0712345689',password:'demo-strong-password-123',confirmPassword:'different-password'})));assert.match(mismatch.error,/Passwords do not match/)
- const result=await context.run(artistJar,async()=>{try{return await actions.signupAction('metro_stunna',null,form({phone:'0712345689',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'}))}catch(e){return e}})
+ const invalid=await context.run(artistJar,()=>actions.signupAction('metro_stunna',null,form({inviteToken:'A'.repeat(43),phone:'bad',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'})));assert.match(invalid.error,/valid Kenyan/)
+ const mismatch=await context.run(artistJar,()=>actions.signupAction('metro_stunna',null,form({inviteToken:'A'.repeat(43),phone:'0712345689',password:'demo-strong-password-123',confirmPassword:'different-password'})));assert.match(mismatch.error,/Passwords do not match/)
+ const result=await context.run(artistJar,async()=>{try{return await actions.signupAction('metro_stunna',null,form({inviteToken:'A'.repeat(43),phone:'0712345689',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'}))}catch(e){return e}})
  assert.equal(result.url,'/sales',result.error);assert.equal(sms.size,before,'Signup must not contact Sozuri')
  const account=(await dbQuery('SELECT password_hash FROM sales_artist_accounts WHERE artist_id=$1',[id])).rows[0]
  assert.ok(await security.verifyPassword('demo-strong-password-123',account.password_hash));assert.notEqual(account.password_hash,'demo-strong-password-123')
  assert.equal((await dbQuery('SELECT demo_signup_enabled FROM sales_artist_registry WHERE artist_id=$1',[id])).rows[0].demo_signup_enabled,false)
  assert.equal((await dbQuery("SELECT count(*) FROM sales_otp_challenges WHERE artist_id=$1 AND purpose='signup'",[id])).rows[0].count,'0')
- const repeated=await context.run(jar(),()=>actions.signupAction('metro_stunna',null,form({phone:'0712345688',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'})));assert.match(repeated.error,/already signed up|already been used/)
+ const repeated=await context.run(jar(),()=>actions.signupAction('metro_stunna',null,form({inviteToken:'A'.repeat(43),phone:'0712345688',password:'demo-strong-password-123',confirmPassword:'demo-strong-password-123'})));assert.match(repeated.error,/already signed up|already been used/)
  const login=await context.run(artistJar,async()=>{try{return await actions.loginAction(null,form({phone:'0712345689',password:'demo-strong-password-123'}))}catch(e){return e}});assert.equal(login.url,'/sales')
  await dbQuery('DELETE FROM sales_artist_sessions WHERE artist_id=$1',[id]);await dbQuery('DELETE FROM sales_artist_accounts WHERE artist_id=$1',[id]);await dbQuery('UPDATE sales_artist_registry SET claimed_at=null WHERE artist_id=$1',[id])
 })
@@ -101,7 +102,7 @@ test('artist signup works with demo signup disabled and no Sozuri credentials',a
  const previous=global.fetch
  global.fetch=async(input,options)=>String(input)==='https://sozuri.net/api/v1/messaging'?new Response(JSON.stringify({messageData:{message:'Rejected'}}),{status:400,headers:{'content-type':'application/json'}}):previous(input,options)
  try {
-  const result=await context.run(artistJar,async()=>{try{return await actions.signupAction('kapitani',null,form({phone:'0712345691',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}})
+  const result=await context.run(artistJar,async()=>{try{return await actions.signupAction('kapitani',null,form({inviteToken:'A'.repeat(43),phone:'0712345691',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}})
   assert.equal(result.url,'/sales',result.error)
   assert.equal(sms.size,before,'Signup must not attempt SMS verification')
   assert.equal((await dbQuery("SELECT count(*) FROM sales_otp_challenges WHERE artist_id=$1 AND purpose='signup'",[id])).rows[0].count,'0')
@@ -113,16 +114,16 @@ test('artist signup works with demo signup disabled and no Sozuri credentials',a
 let swattJar=jar(),metroJar=jar(),kapitaniJar=jar(),trackId,orderId,browser= new Map([['rieng-listening-browser','A'.repeat(43)]])
 test('three public artist identities support one-time phone/password signup without SMS',async()=>{
  assert.deepEqual((await dbQuery('SELECT slug FROM sales_artist_registry WHERE NOT is_test ORDER BY slug')).rows.map(r=>r.slug),['kapitani','metro_stunna','swatt'])
- const unknown=await context.run(jar(),()=>actions.signupAction('mejja',null,form({phone:'0712345678',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.ok(unknown.error)
+ const unknown=await context.run(jar(),()=>actions.signupAction('mejja',null,form({inviteToken:'A'.repeat(43),phone:'0712345678',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.ok(unknown.error)
  const smsBeforeSwatt=sms.size
- const invalidSwatt=await context.run(swattJar,()=>actions.signupAction('swatt',null,form({phone:'invalid',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(invalidSwatt.error,/valid Kenyan/)
- const mismatchSwatt=await context.run(swattJar,()=>actions.signupAction('swatt',null,form({phone:'0712345678',password:'strong-password-123',confirmPassword:'wrong-password'})));assert.match(mismatchSwatt.error,/Passwords do not match/)
- const success=await context.run(swattJar,async()=>{try{return await actions.signupAction('swatt',null,form({phone:'0712345678',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}});assert.equal(success.url,'/sales')
+ const invalidSwatt=await context.run(swattJar,()=>actions.signupAction('swatt',null,form({inviteToken:'A'.repeat(43),phone:'invalid',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(invalidSwatt.error,/valid Kenyan/)
+ const mismatchSwatt=await context.run(swattJar,()=>actions.signupAction('swatt',null,form({inviteToken:'A'.repeat(43),phone:'0712345678',password:'strong-password-123',confirmPassword:'wrong-password'})));assert.match(mismatchSwatt.error,/Passwords do not match/)
+ const success=await context.run(swattJar,async()=>{try{return await actions.signupAction('swatt',null,form({inviteToken:'A'.repeat(43),phone:'0712345678',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}});assert.equal(success.url,'/sales')
  assert.equal(sms.size,smsBeforeSwatt,'Swatt signup must not send SMS')
  const swattId='33333333-3333-3333-3333-333333333332'
  assert.equal((await dbQuery('SELECT demo_signup_enabled FROM sales_artist_registry WHERE artist_id=$1',[swattId])).rows[0].demo_signup_enabled,false)
  assert.equal((await dbQuery('SELECT count(*) FROM sales_otp_challenges WHERE artist_id=$1',[swattId])).rows[0].count,'0')
- const repeatedSwatt=await context.run(jar(),()=>actions.signupAction('swatt',null,form({phone:'0712345676',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(repeatedSwatt.error,/already signed up/)
+ const repeatedSwatt=await context.run(jar(),()=>actions.signupAction('swatt',null,form({inviteToken:'A'.repeat(43),phone:'0712345676',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(repeatedSwatt.error,/already signed up/)
  const auth=load(path.join(root,'lib/auth.ts'));assert.equal((await context.run(swattJar,auth.getSession)).stageName,'swatt')
  const account=(await dbQuery('SELECT * FROM sales_artist_accounts')).rows[0];assert.notEqual(account.password_hash,'strong-password-123');assert.ok(await security.verifyPassword('strong-password-123',account.password_hash));assert.equal(await security.verifyPassword('bad',account.password_hash),false)
  const fake=jar();fake.set('sales_session',Buffer.from(JSON.stringify({artistId:account.artist_id})).toString('base64'));assert.equal(await context.run(fake,auth.getSession),null)
@@ -242,15 +243,15 @@ test('scheduled recovery isolates unavailable callbacks and records delayed paym
 test('experiment artist signs up without SMS once, hashes passwords, publishes real uploads and receives only its own payments',async()=>{
  const experiment=jar(),id=TEST_ARTIST_ID
  const beforeSms=sms.size
- const invalid=await context.run(experiment,()=>actions.signupAction('test_artist',null,form({phone:'invalid',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(invalid.error,/valid Kenyan/)
- const mismatch=await context.run(experiment,()=>actions.signupAction('test_artist',null,form({phone:'0712345690',password:'strong-password-123',confirmPassword:'different-password'})));assert.match(mismatch.error,/Passwords do not match/)
- const signupResult=await context.run(experiment,async()=>{try{return await actions.signupAction('test_artist',null,form({phone:'0712345690',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}});assert.equal(signupResult.url,'/sales');assert.equal(sms.size,beforeSms)
+ const invalid=await context.run(experiment,()=>actions.signupAction('test_artist',null,form({inviteToken:'A'.repeat(43),phone:'invalid',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(invalid.error,/valid Kenyan/)
+ const mismatch=await context.run(experiment,()=>actions.signupAction('test_artist',null,form({inviteToken:'A'.repeat(43),phone:'0712345690',password:'strong-password-123',confirmPassword:'different-password'})));assert.match(mismatch.error,/Passwords do not match/)
+ const signupResult=await context.run(experiment,async()=>{try{return await actions.signupAction('test_artist',null,form({inviteToken:'A'.repeat(43),phone:'0712345690',password:'strong-password-123',confirmPassword:'strong-password-123'}))}catch(e){return e}});assert.equal(signupResult.url,'/sales');assert.equal(sms.size,beforeSms)
  assert.equal((await dbQuery('SELECT count(*) FROM sales_otp_challenges WHERE artist_id=$1',[id])).rows[0].count,'0')
  assert.equal((await dbQuery('SELECT demo_signup_enabled FROM sales_artist_registry WHERE artist_id=$1',[id])).rows[0].demo_signup_enabled,false)
  const stored=(await dbQuery('SELECT password_hash FROM sales_artist_accounts WHERE artist_id=$1',[id])).rows[0].password_hash
  assert.ok(await security.verifyPassword('strong-password-123',stored));assert.notEqual(stored,'strong-password-123')
  await assert.rejects(dbQuery('SELECT sales_claim_test_demo($1,$2)',['0712345691',stored]),/unavailable/)
- const repeat=await context.run(jar(),()=>actions.signupAction('test_artist',null,form({phone:'0712345691',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(repeat.error,/already signed up/)
+ const repeat=await context.run(jar(),()=>actions.signupAction('test_artist',null,form({inviteToken:'A'.repeat(43),phone:'0712345691',password:'strong-password-123',confirmPassword:'strong-password-123'})));assert.match(repeat.error,/already signed up/)
  const logged=await context.run(experiment,async()=>{try{return await actions.loginAction(null,form({phone:'0712345690',password:'strong-password-123'}))}catch(e){return e}});assert.equal(logged.url,'/sales')
  const auth=load(path.join(root,'lib/auth.ts')),session=await context.run(experiment,auth.getSession)
  assert.equal(session.stageName,'Test_Artist');assert.equal(session.isTest,true)
