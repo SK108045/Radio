@@ -196,7 +196,7 @@ export function ArtistManagerDashboard({ artists }: { artists: ManagedArtist[] }
                 <p className="font-semibold text-primary">{state.success}</p>
                 <p className="mt-1 text-sm text-muted-foreground">Send this link to the artist so they can register their phone number and set their password.</p>
                 <div className="mt-3 break-all rounded-lg border border-border bg-background p-3 font-mono text-xs">
-                  {typeof window !== 'undefined' ? window.location.origin : ''}{state.signupPath}
+                  {state.signupPath}
                 </div>
                 <Button
                   type="button"
