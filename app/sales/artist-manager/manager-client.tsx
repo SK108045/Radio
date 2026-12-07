@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   createArtistAction,
+  generateArtistInviteAction,
   loginSalesManagerAction,
   logoutSalesManagerAction,
   type ArtistManagerActionState,
@@ -82,6 +83,48 @@ export function ArtistManagerLogin({ configured }: { configured: boolean }) {
         <p className="mt-6 text-center text-xs text-muted-foreground">Artist credentials are created by the artists themselves through their private signup links.</p>
       </div>
     </main>
+  )
+}
+
+function PendingArtistInvite({ artist }: { artist: ManagedArtist }) {
+  const [state, formAction, pending] = useActionState(
+    generateArtistInviteAction.bind(null, artist.artist_id),
+    null,
+  )
+  const [copied, setCopied] = useState(false)
+
+  async function copyLink() {
+    if (!state?.signupPath) return
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${state.signupPath}`)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-2">
+      <form action={formAction}>
+        <Button type="submit" size="sm" variant="outline" disabled={pending} className="w-full gap-2 sm:w-auto">
+          <Copy className="h-4 w-4" />
+          {pending ? 'Generating link…' : 'Generate private signup link'}
+        </Button>
+      </form>
+      {state?.error && <p role="alert" className="text-xs text-red-400">{state.error}</p>}
+      {state?.signupPath && (
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="break-all font-mono text-xs">{state.signupPath}</p>
+          <Button type="button" size="sm" variant="outline" onClick={copyLink} className="mt-2 gap-2">
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? 'Private link copied' : 'Copy private signup link'}
+          </Button>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Generating another link will invalidate this one.
+          </p>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -227,7 +270,6 @@ export function ArtistManagerDashboard({ artists }: { artists: ManagedArtist[] }
             ) : (
               <div className="space-y-3">
                 {artists.map(artist => {
-                  const signupPath = `/sales/sign-up/${artist.slug}`
                   const isClaimed = Boolean(artist.claimed_at)
                   return (
                     <div key={artist.artist_id} className="rounded-xl border border-border bg-background p-4">
@@ -240,18 +282,7 @@ export function ArtistManagerDashboard({ artists }: { artists: ManagedArtist[] }
                             {artist.is_test ? ' · Test artist' : ''}
                           </p>
                         </div>
-                        {!isClaimed && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="shrink-0 gap-2"
-                            onClick={() => copySignupLink(signupPath, artist.slug)}
-                          >
-                            {copied === artist.slug ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                            {copied === artist.slug ? 'Copied' : 'Copy signup link'}
-                          </Button>
-                        )}
+                        {!isClaimed && <PendingArtistInvite artist={artist} />}
                       </div>
                     </div>
                   )

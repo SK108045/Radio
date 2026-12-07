@@ -14,6 +14,11 @@ export function artistSlug(value: string) {
 
 export function opaqueToken() { return randomBytes(32).toString('base64url') }
 export function digest(value: string) { return createHash('sha256').update(value).digest('hex') }
+export function verifyArtistInviteToken(token: string, storedHash: string | null | undefined) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return false
+  if (typeof storedHash !== 'string' || !/^[a-f0-9]{64}$/.test(storedHash)) return false
+  return timingSafeEqual(Buffer.from(digest(token), 'hex'), Buffer.from(storedHash, 'hex'))
+}
 export function otpDigest(id: string, code: string) {
   const secret = process.env.SALES_OTP_SECRET || process.env.DOMAIN_PAYMENT_SECRET
   if (!secret) throw new Error('Phone verification is not configured.')

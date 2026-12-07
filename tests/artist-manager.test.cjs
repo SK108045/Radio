@@ -25,6 +25,18 @@ function load(file, overrides = {}) {
   return module.exports
 }
 
+test('private artist signup invitations match only their stored one-time hash', () => {
+  const { digest, verifyArtistInviteToken } = load(path.join(root, 'lib/sales-security.ts'))
+  const token = 'A'.repeat(43)
+  const storedHash = digest(token)
+
+  assert.equal(verifyArtistInviteToken(token, storedHash), true)
+  assert.equal(verifyArtistInviteToken('B'.repeat(43), storedHash), false)
+  assert.equal(verifyArtistInviteToken('short', storedHash), false)
+  assert.equal(verifyArtistInviteToken(token, null), false)
+  assert.equal(verifyArtistInviteToken(token, 'not-a-hash'), false)
+})
+
 test('new artist slugs are URL-safe and normalized', () => {
   const { artistSlug } = load(path.join(root, 'lib/sales-security.ts'))
 
