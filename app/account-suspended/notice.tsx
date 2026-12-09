@@ -24,19 +24,18 @@ export default function SuspendedAccountNotice({ requestDate }: { requestDate?: 
         <div className={styles.content}>
           <section className={styles.notice} aria-labelledby="suspended-title">
             <div className={styles.alertIcon}>
-              <ShieldAlert size={30} strokeWidth={1.8} aria-hidden="true" />
+              <ShieldAlert size={26} strokeWidth={1.8} aria-hidden="true" />
             </div>
 
-            <p className={styles.eyebrow}>RIENG RADIO · SERVICE NOTICE</p>
-            <h1 id="suspended-title">Your account has been suspended.</h1>
+            <h1 id="suspended-title">Account suspended</h1>
             <p className={styles.summary}>
-              The RIENG Radio server has been suspended by TrueHost because the server hosting payment is outstanding.
+              The server has been suspended by TrueHost because the hosting payment is outstanding.
             </p>
 
             <div className={styles.reason}>
               <span>REASON FOR SUSPENSION</span>
               <strong>Outstanding server payment</strong>
-              <p>The hosting invoice for the RIENG Radio server has not yet been settled.</p>
+              <p>The hosting invoice has not yet been settled.</p>
             </div>
 
             <div className={styles.restore}>
@@ -46,19 +45,13 @@ export default function SuspendedAccountNotice({ requestDate }: { requestDate?: 
               </p>
               <a className={styles.button} href={TRUEHOST_CLIENT_AREA} target="_blank" rel="noopener noreferrer">
                 Go to TrueHost Client Area
-                <ArrowUpRight size={19} aria-hidden="true" />
+                <ArrowUpRight size={18} aria-hidden="true" />
               </a>
               <p className={styles.helper}>
                 Payment is handled on TrueHost’s website. This page does not collect payment or request M-Pesa details.
               </p>
             </div>
           </section>
-
-          <footer className={styles.footer}>
-            <span>RIENG RADIO</span>
-            <span className={styles.footerDivider}>/</span>
-            <span>Hosting provided by <strong>TrueHost</strong></span>
-          </footer>
         </div>
       </div>
     </main>

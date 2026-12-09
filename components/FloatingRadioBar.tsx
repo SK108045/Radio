@@ -12,8 +12,9 @@ export default function FloatingRadioBar() {
   const { isPlaying, currentShow, togglePlay, volume, toggleMute } = useRadio()
   const [isCollapsed, setIsCollapsed] = useState(false)
 
-  // BoB has its own SWAT × Metro Stunna player; don't show a competing live-radio control.
-  if (pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test') return null
+  // Hide the floating player while the site displays the hosting suspension notice.
+  // BoB has its own player; don't show a competing live-radio control there.
+  if (pathname === '/bob' || pathname === '/account-suspended' || pathname === '/domain-payment' || pathname === '/payment-test') return null
 
   return (
     <div className={`fixed right-5 z-50 flex flex-col items-end pointer-events-auto ${hasCatfishAd(pathname) ? 'bottom-28 sm:bottom-32' : 'bottom-5'}`}>
