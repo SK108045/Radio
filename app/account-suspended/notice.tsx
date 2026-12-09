@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import { ArrowUpRight, ShieldAlert } from 'lucide-react'
-import styles from './payment.module.css'
+import styles from './notice.module.css'
 
 const TRUEHOST_CLIENT_AREA = 'https://truehost.co.ke/cloud/clientarea.php'
 

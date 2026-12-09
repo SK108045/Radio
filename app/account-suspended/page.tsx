@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import SuspendedAccountNotice from './payment'
+import SuspendedAccountNotice from './notice'
 
 export const metadata: Metadata = {
   title: 'Account suspended · RIENG Radio',

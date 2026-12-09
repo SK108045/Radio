@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-const SUSPENSION_PAGE = '/domain-payment'
+const SUSPENSION_PAGE = '/account-suspended'
 const STATIC_ASSET = /\.(?:avif|bmp|css|eot|gif|ico|jpe?g|js|json|map|mp3|mp4|ogg|pdf|png|svg|ttf|txt|webm|webmanifest|webp|woff2?)$/i
 
 export function proxy(request: NextRequest) {

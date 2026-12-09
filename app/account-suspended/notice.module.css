@@ -1,0 +1,84 @@
+.page {
+  min-height: 100svh;
+  padding: 0 28px 30px;
+  background: #f5f6f8;
+  color: #202731;
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.shell { max-width: 1020px; margin: 0 auto; }
+.header {
+  min-height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid #e3e6e9;
+}
+.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-decoration: none; }
+.brand img { display: block; width: 177px; height: auto; }
+.brand span { padding-left: 2px; color: #7b828c; font-size: 9px; letter-spacing: 2.1px; }
+.status {
+  display: inline-flex; align-items: center; gap: 9px; color: #9b3934;
+  font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-align: right;
+}
+.statusDot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #c84e45; }
+.date { color: #737b86; font-weight: 600; }
+.content { max-width: 720px; margin: 68px auto 0; }
+.notice {
+  padding: clamp(28px, 6vw, 54px); background: #fff; border: 1px solid #e0e4e9;
+  border-radius: 20px; box-shadow: 0 14px 42px #17213208;
+}
+.alertIcon {
+  width: 62px; height: 62px; display: flex; align-items: center; justify-content: center;
+  margin-bottom: 27px; border: 1px solid #f2d3d0; border-radius: 17px;
+  background: #fff3f2; color: #bd4b43;
+}
+.eyebrow { margin: 0 0 13px; color: #9b4540; font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.notice h1 {
+  max-width: 570px; margin: 0; color: #202731; font-size: clamp(32px, 5.2vw, 46px);
+  font-weight: 700; letter-spacing: -1.7px; line-height: 1.12;
+}
+.summary { margin: 18px 0 0; color: #717b87; font-size: 15px; line-height: 1.75; }
+.reason {
+  margin-top: 31px; padding: 19px 21px; border: 1px solid #f1e0de;
+  border-left: 3px solid #c84e45; border-radius: 10px; background: #fff9f8;
+}
+.reason > span { display: block; margin-bottom: 8px; color: #9b6a66; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; }
+.reason strong { display: block; color: #343b44; font-size: 16px; font-weight: 700; }
+.reason p { margin: 7px 0 0; color: #858d97; font-size: 12px; line-height: 1.65; }
+.restore { margin-top: 34px; padding-top: 28px; border-top: 1px solid #e9ecef; }
+.restore h2 { margin: 0; color: #28313b; font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
+.restore > p { max-width: 560px; margin: 10px 0 0; color: #77818d; font-size: 13px; line-height: 1.75; }
+.button {
+  min-height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  margin-top: 22px; padding: 0 19px; border: 0; border-radius: 9px; background: #ffb321;
+  box-shadow: 0 5px 13px #ffb32126; color: #2b220b; font-size: 13px; font-weight: 700;
+  text-decoration: none; transition: background .15s, transform .15s;
+}
+.button:hover { transform: translateY(-1px); background: #ffa300; }
+.button:focus-visible { outline: 3px solid #a86909; outline-offset: 4px; }
+.restore .helper { margin-top: 16px; color: #9ba3ad; font-size: 10px; line-height: 1.65; }
+.footer {
+  display: flex; align-items: center; justify-content: center; gap: 9px; padding: 23px 4px 0;
+  color: #9ba2ac; font-size: 10px;
+}
+.footer > span:first-child { color: #737c87; font-weight: 700; letter-spacing: 1.1px; }
+.footerDivider { color: #c4c9d1; }
+.footer strong { color: #737c87; font-weight: 700; }
+@media (max-width: 640px) {
+  .page { padding: 0 16px 24px; }
+  .header { min-height: 94px; align-items: center; gap: 12px; }
+  .brand img { width: 145px; }
+  .brand span { font-size: 8px; letter-spacing: 1.6px; }
+  .status { max-width: 175px; flex-wrap: wrap; justify-content: flex-end; gap: 6px; font-size: 8px; letter-spacing: .8px; }
+  .date { width: 100%; }
+  .content { margin-top: 34px; }
+  .notice { padding: 28px 23px; border-radius: 16px; }
+  .alertIcon { width: 54px; height: 54px; margin-bottom: 23px; }
+  .notice h1 { font-size: clamp(31px, 9vw, 39px); letter-spacing: -1.2px; }
+  .summary { font-size: 14px; }
+  .button { width: 100%; }
+  .footer { flex-wrap: wrap; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
