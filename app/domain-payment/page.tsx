@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import DomainPayment from './payment'
 
 export const metadata: Metadata = {
-  title: 'Domain payment · Rieng',
-  description: 'KSh 5,000 payment request to switch Rieng from rieng254.com to Rieng.ke, with TrueHost as the domain registrar.',
+  title: 'Server cost payment · Rieng',
+  description: 'KSh 600 payment towards RIENG Radio server costs through TrueHost.',
   robots: { index: false, follow: false },
 }
 

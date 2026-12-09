@@ -1,15 +1,15 @@
-export const DOMAIN_QUOTE = {
-  currentDomain: 'rieng254.com',
-  newDomain: 'Rieng.ke',
-  amount: 5000,
+export const SERVER_COST_QUOTE = {
+  service: 'RIENG Radio server',
+  provider: 'TrueHost',
+  amount: 600,
   currency: 'KES',
-  registrar: 'TrueHost',
+  description: 'RIENG Radio server costs',
 } as const
 
 export const PAYMENT_TEST_AMOUNT = 1
 export type PaymentPurpose = 'domain' | 'test'
 export function paymentAmount(purpose: PaymentPurpose) {
-  return purpose === 'test' ? PAYMENT_TEST_AMOUNT : DOMAIN_QUOTE.amount
+  return purpose === 'test' ? PAYMENT_TEST_AMOUNT : SERVER_COST_QUOTE.amount
 }
 
 export type DomainPaymentStatus = 'unpaid' | 'pending' | 'uncertain' | 'failed' | 'paid'

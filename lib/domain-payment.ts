@@ -2,7 +2,7 @@ import 'server-only'
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DOMAIN_QUOTE, paymentAmount, type PaymentPurpose, type DomainPaymentStatus, type DomainPaymentSummary } from './domain-quote'
+import { SERVER_COST_QUOTE, paymentAmount, type PaymentPurpose, type DomainPaymentStatus, type DomainPaymentSummary } from './domain-quote'
 
 export const PAYMENT_COOKIE = 'rieng-domain-payment'
 export const SESSION_SECONDS = 7 * 24 * 60 * 60
@@ -39,7 +39,7 @@ export function paymentEnv(name: 'SWIFTA_API_KEY' | 'DOMAIN_PAYMENT_SECRET'): st
 
 function signature(value: string) {
   const secret = paymentEnv('DOMAIN_PAYMENT_SECRET')
-  if (!secret) throw new Error('Domain payments are not configured.')
+  if (!secret) throw new Error('Server-cost payments are not configured.')
   return createHmac('sha256', secret).update(value).digest('base64url')
 }
 function equal(left: string, right: string) {
@@ -93,7 +93,7 @@ async function requestStk(phone: string, reference: string, purpose: PaymentPurp
     const response = await fetcher('https://app.swifta.co.ke/stkpush', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20000),
       headers: { 'x-api-key': key, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ phone, amount, accountReference: reference, description: track?.description || (purpose === 'test' ? 'Rieng KSh 1 payment test' : `Rieng domain switch to ${DOMAIN_QUOTE.newDomain}`) }),
+      body: JSON.stringify({ phone, amount, accountReference: reference, description: track?.description || (purpose === 'test' ? 'Rieng KSh 1 payment test' : SERVER_COST_QUOTE.description) }),
     })
     const raw = await response.text()
     let data: any
@@ -173,7 +173,7 @@ export async function startPayment(session: PaymentSession, attemptId: string, p
   if (entries.size >= 1000 && !previous) throw new Error('The payment service is busy. Please try again later.')
   const recent = previous && Date.now() - previous.lastAttempt < 60 * 60 * 1000
   if (recent && previous.attempts >= 3) throw new Error('Please wait before requesting another M-Pesa prompt.')
-  const next: PaymentSession = { ...latest, status: 'uncertain', attemptId, reference: `RIENG-${session.purpose === 'test' ? 'TEST' : 'DOM'}-${randomUUID().slice(0, 8).toUpperCase()}`, phoneLast4: phone.slice(-4), providerId: undefined, receipt: undefined, note: 'The M-Pesa request is being sent. Check your phone before retrying.' }
+  const next: PaymentSession = { ...latest, status: 'uncertain', attemptId, reference: `RIENG-${session.purpose === 'test' ? 'TEST' : 'SRV'}-${randomUUID().slice(0, 8).toUpperCase()}`, phoneLast4: phone.slice(-4), providerId: undefined, receipt: undefined, note: 'The M-Pesa request is being sent. Check your phone before retrying.' }
   const entry: Entry = { session: next, attempts: recent ? previous.attempts + 1 : 1, lastAttempt: Date.now() }
   entries.set(session.id, entry)
   entry.flight = (async () => {

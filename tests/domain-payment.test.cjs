@@ -20,7 +20,7 @@ process.env.SWIFTA_API_KEY = 'test-key-no-live-requests'
 process.env.DOMAIN_PAYMENT_SECRET = 'test-cookie-secret-not-a-production-key'
 const payments = load(path.resolve(__dirname, '../lib/domain-payment.ts'))
 const response = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
-const pending = () => ({ ...payments.newSession(), status: 'pending', providerId: 'checkout-test', reference: 'RIENG-DOM-TEST' })
+const pending = () => ({ ...payments.newSession(), status: 'pending', providerId: 'checkout-test', reference: 'RIENG-SRV-TEST' })
 
 test('Kenyan phone normalization accepts 07, 01 and international numbers', () => {
   for (const value of ['0712 345 678', '+254712345678', '254712345678', '(0712) 345-678']) assert.equal(payments.normalizePhone(value), '0712345678')
@@ -36,11 +36,11 @@ test('signed checkout cookies reject tampering and expiration', () => {
   assert.equal(payments.validCsrf(session, 'wrong'), false)
   assert.equal(payments.validCsrf(session, payments.csrfToken(session)), true)
 })
-test('Swifta receives exactly KSh 5,000 and nested acceptance stays pending', async () => {
-  const result = await payments.requestDomainStk('0712345678', 'RIENG-DOM-TEST', async (url, options) => {
+test('Swifta receives exactly KSh 600 and nested acceptance stays pending', async () => {
+  const result = await payments.requestDomainStk('0712345678', 'RIENG-SRV-TEST', async (url, options) => {
     assert.equal(url, 'https://app.swifta.co.ke/stkpush')
     assert.equal(options.headers['x-api-key'], 'test-key-no-live-requests')
-    assert.deepEqual(JSON.parse(options.body), { phone: '0712345678', amount: 5000, accountReference: 'RIENG-DOM-TEST', description: 'Rieng domain switch to Rieng.ke' })
+    assert.deepEqual(JSON.parse(options.body), { phone: '0712345678', amount: 600, accountReference: 'RIENG-SRV-TEST', description: 'RIENG Radio server costs' })
     return response({ success: true, data: { mpesaResponse: { ResponseCode: '0', CheckoutRequestID: 'nested-checkout' } } })
   })
   assert.equal(result.status, 'pending')
@@ -63,11 +63,11 @@ test('blocked gateway requests fail and ambiguous replies stay locked', async ()
 })
 test('provider success requires a receipt and rejects a mismatched amount', async () => {
   const session = pending()
-  const missingReceipt = await payments.pollDomainPayment(session, async () => response({ status: 'success', amount: 5000 }))
+  const missingReceipt = await payments.pollDomainPayment(session, async () => response({ status: 'success', amount: 600 }))
   assert.equal(missingReceipt.status, 'pending')
   const wrongAmount = await payments.pollDomainPayment(session, async () => response({ status: 'success', amount: 1, mpesaReceiptNumber: 'TEST123456' }))
   assert.equal(wrongAmount.status, 'pending')
-  const paid = await payments.pollDomainPayment(session, async () => response({ transaction: { status: 'success', amount: '5000', mpesaReceiptNumber: 'test123456' } }))
+  const paid = await payments.pollDomainPayment(session, async () => response({ transaction: { status: 'success', amount: '600', mpesaReceiptNumber: 'test123456' } }))
   assert.equal(paid.status, 'paid')
   assert.equal(paid.receipt, 'TEST123456')
 })
@@ -124,14 +124,14 @@ test('the test request sends exactly one bob to Swifta', async () => {
   assert.equal(result.status, 'pending')
   assert.ok(result.note.includes('KSh 1.'))
 })
-test('signed test payment state cannot be used as domain payment state', () => {
+test('signed test payment state cannot be used as server payment state', () => {
   const paidTest = { ...payments.newSession('test'), status: 'paid', receipt: 'TEST123456' }
   const token = payments.signSession(paidTest)
   assert.equal(payments.readSession(token), null)
   assert.deepEqual(payments.readSession(token, 'test'), paidTest)
   assert.equal(payments.readSession(payments.signSession(payments.newSession()), 'test'), null)
   assert.equal(payments.summary(paidTest).amount, 1)
-  assert.equal(payments.summary(payments.newSession()).amount, 5000)
+  assert.equal(payments.summary(payments.newSession()).amount, 600)
 })
 test('a one-bob receipt confirms only a test payment', async () => {
   const fetcher = async () => response({ status: 'success', amount: 1, mpesaReceiptNumber: 'TEST123456' })
