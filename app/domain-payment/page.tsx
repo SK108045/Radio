@@ -1,15 +1,15 @@
 import type { Metadata } from 'next'
-import DomainPayment from './payment'
+import SuspendedAccountNotice from './payment'
 
 export const metadata: Metadata = {
-  title: 'Server cost payment · Rieng',
-  description: 'KSh 600 payment towards RIENG Radio server costs through TrueHost.',
+  title: 'Account suspended · RIENG Radio',
+  description: 'RIENG Radio server hosting has been suspended because the TrueHost server payment is outstanding.',
   robots: { index: false, follow: false },
 }
 
 export const dynamic = 'force-dynamic'
 
-export default function DomainPaymentPage() {
+export default function SuspendedAccountPage() {
   const requestDate = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Africa/Nairobi',
     day: '2-digit',
@@ -17,5 +17,5 @@ export default function DomainPaymentPage() {
     year: 'numeric',
   }).format(new Date())
 
-  return <DomainPayment requestDate={requestDate} />
+  return <SuspendedAccountNotice requestDate={requestDate} />
 }
