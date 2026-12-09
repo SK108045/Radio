@@ -7,4 +7,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function DomainPaymentPage() { return <DomainPayment /> }
+export const dynamic = 'force-dynamic'
+
+export default function DomainPaymentPage() {
+  const requestDate = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date())
+
+  return <DomainPayment requestDate={requestDate} />
+}

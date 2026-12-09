@@ -1,23 +1,24 @@
 'use server'
-import { randomInt, randomUUID } from 'node:crypto'
+import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
+import { cookies } from 'next/headers'
 import { adminDb, requireData, rateLimit } from '@/lib/supabase-admin'
-import { setSession, setCloudflareSession, clearSession, getSession } from '@/lib/auth'
-import { artistSlug, hashPassword, verifyPassword, otpDigest, validPassword, digest, verifyArtistInviteToken } from '@/lib/sales-security'
+import { setSession, clearSession, getSession } from '@/lib/auth'
+import { artistSlug, hashPassword, verifyPassword, otpDigest, validPassword, digest } from '@/lib/sales-security'
 import { normalizePhone } from '@/lib/domain-payment'
 import { sendVerificationSms, SozuriSmsError } from '@/lib/sozuri'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { cloudflareLogin, cloudflareSignup } from '@/lib/cloudflare-artist-auth'
 type ActionResult = { error?: string; success?: string; challengeId?: string; verified?: boolean; retryAfterSeconds?: number }
 type ActionState = ActionResult | null
+const VERIFIED_COOKIE = 'sales_signup_verified'
+const signupProof = (id: string) => `${id}.${otpDigest('signup-proof', id)}`
 const value = (form: FormData, name: string) => String(form.get(name) || '')
 const failure = (e: unknown): ActionResult => ({ error: e instanceof Error ? e.message : 'The request could not be completed.' })
-async function registry(slug: string, inviteToken: string) {
+async function registry(slug: string) {
   const valid = artistSlug(slug)
   if (!valid) throw new Error('Signup link is unavailable.')
   const row = requireData(await adminDb().from('sales_artist_registry').select('*').eq('slug', valid).single())
   if (row.claimed_at) throw new Error('This artist has already signed up. Please sign in.')
-  if (!verifyArtistInviteToken(inviteToken, row.invite_token_hash)) throw new Error('This private signup link is invalid or has expired. Ask the artist manager for a new link.')
   return row
 }
 async function issueOtp(artistId: string, phone: string, purpose: 'signup' | 'phone-change'): Promise<ActionResult> {
@@ -48,81 +49,58 @@ async function verifyOtp(form: FormData, artistId: string, purpose: string) {
   if (!valid) throw new Error('Invalid or expired code. Request a new code after the cooldown.')
   return id
 }
-export async function signupAction(slug: string, _state: ActionState, form: FormData) {
+export async function requestSignupCodeAction(slug: string, _state: ActionState, form: FormData) {
+  try { const a = await registry(slug), phone = normalizePhone(value(form, 'phone')); if (!phone) throw new Error('Enter a valid Kenyan phone number.'); return await issueOtp(a.artist_id, phone, 'signup') } catch (e) { return failure(e) }
+}
+export async function verifySignupCodeAction(slug: string, _state: ActionState, form: FormData) {
   try {
-    const phone = normalizePhone(value(form, 'phone'))
-    const password = value(form, 'password')
-    if (!phone) throw new Error('Enter a valid Kenyan phone number.')
+    const a = await registry(slug), id = await verifyOtp(form,a.artist_id,'signup')
+    ;(await cookies()).set(VERIFIED_COOKIE,signupProof(id),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/sales/sign-up',maxAge:300})
+    return {verified:true,challengeId:id,success:'Phone verified. Now choose your password.'}
+  } catch(e) { return failure(e) }
+}
+export async function signupAction(slug: string, _state: ActionState, form: FormData) {
+  let artistId: string
+  try {
+    const a = await registry(slug), password = value(form, 'password')
+    const demo = (a.slug === 'metro_stunna' || a.slug === 'swatt' || a.slug === 'kapitani' || (a.slug === 'test_artist' && a.is_test)) && a.demo_signup_enabled
+    const challenge = value(form,'challengeId')
+    if (!demo) {
+      const proof = (await cookies()).get(VERIFIED_COOKIE)?.value || '', expected = signupProof(challenge)
+      if (!/^[0-9a-f-]{36}$/i.test(challenge) || proof.length!==expected.length || !timingSafeEqual(Buffer.from(proof),Buffer.from(expected))) throw new Error('Verify your phone with the SMS code before setting a password.')
+    }
     if (!validPassword(password)) throw new Error('Use a password with 10–128 characters.')
     if (password !== value(form, 'confirmPassword')) throw new Error('Passwords do not match.')
-
-    if (slug === 'djkidkev') {
-      const result = await cloudflareSignup({
-        slug,
-        phone,
-        password,
-        inviteToken: value(form, 'inviteToken'),
-      })
-      await setCloudflareSession(result.session.token)
-    } else {
-      const inviteToken = value(form, 'inviteToken')
-      const a = await registry(slug, inviteToken)
-      await rateLimit(`signup-artist:${a.artist_id}`, 8, 900)
-      await rateLimit(`signup-phone:${digest(phone)}`, 5, 900)
-      const passwordHash = await hashPassword(password)
-      const result = await adminDb().rpc('sales_claim_artist_no_sms', {
-        p_slug: a.slug,
-        p_phone: phone,
-        p_password_hash: passwordHash,
-        p_invite_token_hash: digest(inviteToken),
-      })
-      if (result.error) {
-        if (result.error.code === '23505') throw new Error('This phone number is already registered.')
-        throw new Error('This signup link has already been used or is unavailable.')
-      }
-      await setSession(result.data as string)
-    }
+    const phone = demo ? normalizePhone(value(form,'phone')) : null
+    if (demo && !phone) throw new Error('Enter a valid Kenyan phone number.')
+    if (demo) await rateLimit(`demo-signup:${a.artist_id}`,8,900)
+    const passwordHash = await hashPassword(password)
+    const result = demo
+      ? await adminDb().rpc(a.slug === 'test_artist' ? 'sales_claim_test_demo' : a.slug === 'swatt' ? 'sales_claim_swatt_no_sms' : a.slug === 'kapitani' ? 'sales_claim_kapitani_no_sms' : 'sales_claim_metro_demo',{p_phone:phone,p_password_hash:passwordHash})
+      : await adminDb().rpc('sales_claim_artist', { p_slug: a.slug, p_challenge: challenge, p_password_hash: passwordHash })
+    if (result.error) throw new Error(result.error.code === '23505' ? 'This phone is already registered.' : 'Signup link is unavailable or verification expired.')
+    artistId = result.data as string
+    ;(await cookies()).delete({name:VERIFIED_COOKIE,path:'/sales/sign-up'})
+    await setSession(artistId)
   } catch (e) { return failure(e) }
   redirect('/sales')
 }
-
 export async function loginAction(_state: ActionState, form: FormData) {
   try {
     const phone = normalizePhone(value(form, 'phone')), password = value(form, 'password')
     if (!phone || !password) throw new Error('Phone number and password are required.')
-
-    const cloudflare = await cloudflareLogin(phone, password).catch(() => null)
-    if (cloudflare) {
-      await setCloudflareSession(cloudflare.session.token)
-    } else {
-      await rateLimit(`login:${digest(phone)}`, 8, 900)
-      const { data, error } = await adminDb().from('sales_artist_accounts').select('artist_id,password_hash').eq('phone', phone).maybeSingle()
-      if (error) throw new Error('Sign-in is temporarily unavailable.')
-      // Perform scrypt for nonexistent accounts too, avoiding a fast identity oracle.
-      const dummy = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`
-      const matches = await verifyPassword(password, data?.password_hash || dummy)
-      if (!data || !matches) throw new Error('Invalid phone number or password.')
-      await setSession(data.artist_id)
-    }
+    await rateLimit(`login:${digest(phone)}`, 8, 900)
+    const { data, error } = await adminDb().from('sales_artist_accounts').select('artist_id,password_hash').eq('phone', phone).maybeSingle()
+    if (error) throw new Error('Sign-in is temporarily unavailable.')
+    // Perform scrypt for nonexistent accounts too, avoiding a fast identity oracle.
+    const dummy = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`
+    const matches = await verifyPassword(password, data?.password_hash || dummy)
+    if (!data || !matches) throw new Error('Invalid phone number or password.')
+    await setSession(data.artist_id)
   } catch (e) { return failure(e) }
   redirect('/sales')
 }
 export async function logoutAction() { await clearSession(); redirect('/sales/login') }
-export async function requestPayoutAction(_state: ActionState, _form: FormData) {
-  try {
-    const session = await getSession()
-    if (!session) throw new Error('Please sign in again.')
-    await rateLimit(`payout:${session.artistId}`, 4, 3600)
-    const result = await adminDb().rpc('sales_request_artist_payout', { p_artist: session.artistId })
-    if (result.error) {
-      if (result.error.message.includes('already pending')) throw new Error('A payment request is already being processed.')
-      if (result.error.message.includes('No available earnings')) throw new Error('You do not have available earnings to request yet.')
-      throw new Error('Payment request could not be processed.')
-    }
-    revalidatePath('/sales/payments')
-    return { success: 'Request processed. Wait for payment in the next one hour.' }
-  } catch (e) { return failure(e) }
-}
 async function currentAccount(form: FormData) {
   const session = await getSession()
   if (!session) throw new Error('Please sign in again.')

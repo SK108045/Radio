@@ -5,7 +5,7 @@ import { ArrowRight, Check, CheckCircle2, Globe2, Loader2, LockKeyhole, Phone, R
 import { DOMAIN_QUOTE, PAYMENT_TEST_AMOUNT, type DomainPaymentSummary } from '@/lib/domain-quote'
 import styles from './payment.module.css'
 
-export default function DomainPayment({ testMode = false }: { testMode?: boolean }) {
+export default function DomainPayment({ testMode = false, requestDate }: { testMode?: boolean; requestDate?: string }) {
   const amount = testMode ? PAYMENT_TEST_AMOUNT : DOMAIN_QUOTE.amount
   const endpoint = testMode ? '/api/payment-test' : '/api/domain-payment'
   const recoveryKey = testMode ? 'rieng-payment-test-attempt' : 'rieng-domain-payment-attempt'
@@ -105,7 +105,7 @@ export default function DomainPayment({ testMode = false }: { testMode?: boolean
             <img src="/truehost-logo.svg" width="219" height="32" alt="TrueHost" />
             <span>DOMAIN REGISTRAR</span>
           </a>
-          <span className={styles.requestTag}><span /> RIENG · {testMode ? 'PAYMENT TEST' : 'DOMAIN REQUEST'}</span>
+          <span className={styles.requestTag}><span /> RIENG · {testMode ? 'PAYMENT TEST' : 'DOMAIN REQUEST'}{requestDate ? ` · ${requestDate.toUpperCase()}` : ''}</span>
         </header>
 
         <div className={`${styles.intro} ${testMode ? styles.testIntro : ''}`}>
