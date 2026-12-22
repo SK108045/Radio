@@ -1,0 +1,7 @@
+name = "rieng-event-tickets"
+main = "worker.js"
+compatibility_date = "2026-12-22"
+
+[[r2_buckets]]
+binding = "TICKET_QR"
+bucket_name = "rieng-event-tickets"
