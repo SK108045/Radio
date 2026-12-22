@@ -152,17 +152,21 @@ DECLARE
   v_event_title text;
   v_buyer_name text;
 BEGIN
-  SELECT t.*, e.title, o.buyer_name
-  INTO v_ticket, v_event_title, v_buyer_name
+  SELECT t
+  INTO v_ticket
   FROM public.event_tickets AS t
-  JOIN public.event_ticket_events AS e ON e.id = t.event_id
-  JOIN public.event_ticket_orders AS o ON o.id = t.order_id
   WHERE t.id = p_ticket_id
-  FOR UPDATE OF t;
+  FOR UPDATE;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('status', 'not_found');
   END IF;
+
+  SELECT e.title, o.buyer_name
+  INTO v_event_title, v_buyer_name
+  FROM public.event_ticket_events AS e
+  JOIN public.event_ticket_orders AS o ON o.event_id = e.id
+  WHERE e.id = v_ticket.event_id AND o.id = v_ticket.order_id;
 
   IF v_ticket.status = 'redeemed' THEN
     RETURN jsonb_build_object(
