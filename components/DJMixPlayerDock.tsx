@@ -237,12 +237,12 @@ export default function DJMixPlayerDock() {
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">
           <p className="truncate text-[10px] font-bold text-white">
-            {talkSlot ? 'Politriks & Newsment · Talk / current affairs' : currentMix.title}
+            {talkSlot ? 'Politriks & Newsment · Talk / current affairs' : (currentMix?.title ?? 'DJ mix unavailable')}
           </p>
           <p className="mt-0.5 truncate text-[9px] text-gray-500">
             {talkSlot
               ? 'Music is paused for this programme.'
-              : currentMix.dj + (scheduledShow ? ' · ' + scheduledShow.schedule : '')}
+              : (currentMix?.dj ?? 'RIENG') + (scheduledShow ? ' · ' + scheduledShow.schedule : '')}
           </p>
           {playerError && !talkSlot && (
             <p className="mt-1 text-[9px] text-amber-300">
