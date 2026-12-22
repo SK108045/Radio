@@ -25,7 +25,7 @@ export default function LivePlayer() {
                   ? currentMix.title + ' — ' + currentMix.dj + (isManualSelection ? ' · Manual selection' : ' · Scheduled mix')
                   : 'This is a talk and news slot. No DJ mix is assigned during this programme.'}
               </p>
-              <p className="mt-3 text-xs text-gray-500">The schedule follows Nairobi time (EAT). Press Play in the YouTube player once; the player will switch to the next scheduled mix while the site remains open.</p>
+              <p className="mt-3 text-xs text-gray-500">The schedule follows Nairobi time (EAT). DJ mixes attempt to start as soon as the site loads. If your browser blocks sound, tap or click once to enable audio.</p>
             </div>
             <Link href="/mixes" className="inline-flex w-max items-center gap-3 rounded-full bg-primary px-6 py-4 text-sm font-black uppercase tracking-wider text-white transition hover:bg-orange-600">
               <Headphones size={18} aria-hidden="true" />
