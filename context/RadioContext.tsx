@@ -1,8 +1,8 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { getCurrentShow } from '@/lib/getCurrentShow'
-import { DJMix, getMixForShow } from '@/lib/djMixes'
+import { getCurrentShow, getNairobiClock } from '@/lib/getCurrentShow'
+import { DJ_MIXES, getMixForShow, type DJMix } from '@/lib/djMixes'
 
 type RadioContextValue = {
   currentShow: { title: string; host: string; image: string }
@@ -15,31 +15,21 @@ type RadioContextValue = {
 
 const RadioContext = createContext<RadioContextValue | null>(null)
 
-function getNairobiClock() {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Africa/Nairobi',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date())
-
-  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? 0)
-  const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? 0)
-  return { hour, minute }
-}
-
 function getScheduledShow() {
   const { hour, minute } = getNairobiClock()
   return getCurrentShow(0, hour, minute)
 }
 
 export function RadioProvider({ children }: { children: React.ReactNode }) {
-  const initialShow = getScheduledShow()
-  const [currentShow, setCurrentShow] = useState(initialShow)
-  const [selectedMixId, setSelectedMixId] = useState(getMixForShow(initialShow.title)?.id ?? '')
+  const [currentShow, setCurrentShow] = useState({
+    title: 'RIENG',
+    host: 'RIENG',
+    image: '/Rieng_Radio.jpg',
+  })
+  const [selectedMixId, setSelectedMixId] = useState('')
   const [isManualSelection, setIsManualSelection] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
-  const previousSlot = useRef(initialShow.title)
+  const previousSlot = useRef('')
 
   useEffect(() => {
     const updateSchedule = () => {
@@ -59,13 +49,13 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const selectMix = useCallback((mixId: string) => {
-    const mix = getMixForShowById(mixId)
+    const mix = DJ_MIXES.find((item) => item.id === mixId)
     if (!mix?.youtubeId) return
     setSelectedMixId(mixId)
     setIsManualSelection(true)
   }, [])
 
-  const currentMix = getMixForShowById(selectedMixId)
+  const currentMix = DJ_MIXES.find((mix) => mix.id === selectedMixId) ?? null
 
   return (
     <RadioContext.Provider
@@ -81,11 +71,6 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
       {children}
     </RadioContext.Provider>
   )
-}
-
-function getMixForShowById(mixId: string) {
-  const { DJ_MIXES } = require('@/lib/djMixes') as typeof import('@/lib/djMixes')
-  return DJ_MIXES.find((mix) => mix.id === mixId) ?? null
 }
 
 export function useRadio() {
