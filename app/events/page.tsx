@@ -1,5 +1,6 @@
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import Image from 'next/image';
 import { adminDb } from '@/lib/supabase-admin';
 import EventPurchaseForm from './purchase-form';
 import { CalendarDays, MapPin, Ticket } from 'lucide-react';
@@ -43,17 +44,34 @@ export default async function EventsPage() {
       <Navbar />
       <section className="relative overflow-hidden border-b border-white/10 px-4 pb-16 pt-20 sm:px-8 lg:pt-28">
         <div className="pointer-events-none absolute -right-20 -top-24 h-[420px] w-[420px] rounded-full bg-red-600/15 blur-[130px]" />
-        <div className="relative mx-auto max-w-6xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-red-300">
-            <CalendarDays className="h-4 w-4" /> RIENG events
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-red-300">
+              <CalendarDays className="h-4 w-4" /> RIENG events
+            </div>
+            <h1 className="max-w-4xl text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-7xl">
+              Don’t just hear about it.
+              <span className="mt-2 block text-red-500">Be there.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/55">
+              Discover upcoming RIENG experiences and secure your entry online. Your QR ticket is issued once Paystack confirms your payment.
+            </p>
           </div>
-          <h1 className="max-w-4xl text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-7xl">
-            Don’t just hear about it.
-            <span className="mt-2 block text-red-500">Be there.</span>
-          </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/55">
-            Discover upcoming RIENG experiences and secure your entry online. Your QR ticket is issued once Paystack confirms your payment.
-          </p>
+          <div className="relative mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl shadow-red-950/30">
+            <Image
+              src="/releases/bob-swat-unco-jing-jong.webp"
+              alt="BoB — SWAT and Unco Jing Jong release artwork"
+              width={1024}
+              height={1536}
+              priority
+              sizes="(max-width: 1024px) 90vw, 420px"
+              className="h-[320px] w-full object-contain sm:h-[390px]"
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent px-5 pb-5 pt-14">
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-red-300">RIENG spotlight</p>
+              <p className="mt-1 text-lg font-black uppercase text-white">BoB · SWAT × Unco Jing Jong</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -63,8 +81,20 @@ export default async function EventsPage() {
             <Ticket className="mx-auto h-10 w-10 text-red-400" />
             <h2 className="mt-5 text-2xl font-black uppercase">The next event is coming</h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/50">
-              Event details and ticket sales will appear here once they are announced by the RIENG team.
+              The event date and venue have not been published yet. The ticket options below are set; checkout opens as soon as the RIENG team publishes the event details.
             </p>
+            <div className="mx-auto mt-8 grid max-w-2xl gap-3 text-left sm:grid-cols-2">
+              <div className="rounded-2xl border border-white/10 bg-black/60 p-5">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-white/45">Single entry</p>
+                <p className="mt-2 text-3xl font-black text-white">KSh 600</p>
+                <p className="mt-1 text-xs text-white/40">1 ticket · 1 QR code</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] p-5">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-300">Pair offer</p>
+                <p className="mt-2 text-3xl font-black text-white">KSh 1,000</p>
+                <p className="mt-1 text-xs text-emerald-200/70">2 separate tickets · Save KSh 200</p>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="space-y-10">
