@@ -5,11 +5,9 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowUpRight, Radio, Volume2 } from 'lucide-react'
 import { useRadio } from '@/context/RadioContext'
-import { DJ_MIXES } from '@/lib/djMixes'
 import { SHOW_SCHEDULE } from '@/lib/showSchedule'
 
 type YouTubePlayer = {
-  cueVideoById: (videoId: string) => void
   loadVideoById: (videoId: string) => void
   pauseVideo: () => void
   stopVideo: () => void
@@ -148,8 +146,8 @@ export default function DJMixPlayerDock() {
       .then((api) => {
         if (disposed) return
 
-        const firstPlayableMix = DJ_MIXES.find((mix) => mix.youtubeId)
-        const initialVideoId = currentMixRef.current?.youtubeId ?? firstPlayableMix?.youtubeId
+        // Wait for the Nairobi schedule to resolve instead of briefly playing the first mix in a talk slot.
+        const initialVideoId = currentMixRef.current?.youtubeId
 
         playerRef.current = new api.Player('rieng-youtube-player', {
           width: '480',
