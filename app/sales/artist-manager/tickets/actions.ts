@@ -53,7 +53,21 @@ export async function setEventStatusAction(eventId: string, status: 'published' 
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) throw new Error('Invalid event.');
   if (!['published', 'draft', 'cancelled', 'archived'].includes(status)) throw new Error('Invalid event status.');
 
-  const { error } = await adminDb()
+  const db = adminDb();
+  if (status === 'published') {
+    const { data: event, error: eventError } = await db
+      .from('event_ticket_events')
+      .select('venue,starts_at')
+      .eq('id', eventId)
+      .maybeSingle();
+
+    if (eventError || !event) throw new Error('The event could not be loaded.');
+    if (!event.venue?.trim() || !event.starts_at) {
+      throw new Error('Add the venue and Nairobi date/time before publishing ticket sales.');
+    }
+  }
+
+  const { error } = await db
     .from('event_ticket_events')
     .update({ status, updated_at: new Date().toISOString() })
     .eq('id', eventId);
@@ -84,7 +98,18 @@ export async function updateEventDetailsAction(eventId: string, form: FormData) 
   const startsAt = dateInput ? new Date(`${dateInput}:00+03:00`) : null;
   if (startsAt && Number.isNaN(startsAt.getTime())) throw new Error('Enter a valid event date and time.');
 
-  const { error } = await adminDb().from('event_ticket_events').update({
+  const db = adminDb();
+  const { data: existing, error: existingError } = await db
+    .from('event_ticket_events')
+    .select('status')
+    .eq('id', eventId)
+    .maybeSingle();
+  if (existingError || !existing) throw new Error('The event could not be loaded.');
+  if (existing.status === 'published' && (!venue || !startsAt)) {
+    throw new Error('Published events must keep a venue and Nairobi date/time. Unpublish before removing either detail.');
+  }
+
+  const { error } = await db.from('event_ticket_events').update({
     title, slug, description, venue,
     starts_at: startsAt ? startsAt.toISOString() : null,
     updated_at: new Date().toISOString(),
