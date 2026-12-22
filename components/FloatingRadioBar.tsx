@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Image from '@/components/FallbackImage'
-import { Pause, Play, Radio, ChevronDown, ChevronUp, Headphones } from 'lucide-react'
+import { Pause, Play, Radio, ChevronDown, ChevronUp } from 'lucide-react'
 import { useRadio } from '@/context/RadioContext'
 import { SHOW_SCHEDULE } from '@/lib/showSchedule'
 import { hasCatfishAd } from '@/lib/catfish'
@@ -18,7 +18,6 @@ type MixcloudWidget = {
   play: () => Promise<unknown>
   pause: () => Promise<unknown>
   seek: (seconds: number) => Promise<boolean>
-  getIsPaused: () => Promise<boolean>
   events: {
     play: MixcloudEvent
     pause: MixcloudEvent
@@ -86,6 +85,7 @@ function getAudioWidgetUrl(path: string) {
     mini: '1',
     feed: path,
     light: '0',
+    autoplay: '1',
   })
   return `https://www.mixcloud.com/widget/iframe/?${query.toString()}`
 }
@@ -107,6 +107,7 @@ export default function FloatingRadioBar() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const widgetRef = useRef<MixcloudWidget | null>(null)
   const currentMixRef = useRef(currentMix)
+  const hasInteractedRef = useRef(false)
 
   const excludedRoute =
     pathname === '/bob' ||
@@ -116,6 +117,23 @@ export default function FloatingRadioBar() {
   useEffect(() => {
     currentMixRef.current = currentMix
   }, [currentMix])
+
+  // Browsers may block sound-on autoplay on a first visit. Start on the
+  // first ordinary interaction anywhere on the site, not a second player click.
+  useEffect(() => {
+    const activateAudio = () => {
+      hasInteractedRef.current = true
+      void widgetRef.current?.play().catch(() => undefined)
+    }
+
+    window.addEventListener('pointerdown', activateAudio, true)
+    window.addEventListener('keydown', activateAudio, true)
+
+    return () => {
+      window.removeEventListener('pointerdown', activateAudio, true)
+      window.removeEventListener('keydown', activateAudio, true)
+    }
+  }, [])
 
   useEffect(() => {
     if (excludedRoute || !currentMix?.mixcloudPath) {
@@ -159,7 +177,7 @@ export default function FloatingRadioBar() {
           }
         }
 
-        void widget.ready.then(async () => {
+        void widget.ready.then(() => {
           if (disposed) return
 
           widget.events.play.on(onPlay)
@@ -179,11 +197,16 @@ export default function FloatingRadioBar() {
             void widget.pause().catch(() => setIsPlaying(false))
           })
 
-          const paused = await widget.getIsPaused().catch(() => true)
-          if (!disposed) setIsPlaying(!paused)
-
-          // Try autoplay where the visitor's browser allows it. The visible Play button remains available.
-          await widget.play().catch(() => undefined)
+          // Best effort on entry. If the browser rejects autoplay, the global
+          // pointer/keyboard listener retries inside the visitor's first gesture.
+          void widget.play().catch(() => {
+            if (!disposed) setIsPlaying(false)
+          })
+          if (hasInteractedRef.current) {
+            void widget.play().catch(() => {
+              if (!disposed) setIsPlaying(false)
+            })
+          }
         }).catch(() => {
           if (!disposed) setPlayerError(true)
         })
@@ -205,7 +228,6 @@ export default function FloatingRadioBar() {
     const widget = widgetRef.current
     if (!widget) return
 
-    // Called directly from the listener's Play/Pause click.
     if (isPlaying) {
       void widget.pause().catch(() => setIsPlaying(false))
     } else {
@@ -219,102 +241,93 @@ export default function FloatingRadioBar() {
   const hasMix = Boolean(currentMix?.mixcloudPath)
 
   return (
-    <aside
-      className={
-        'fixed right-5 z-50 pointer-events-auto overflow-hidden rounded-2xl border border-white/10 bg-[#080808]/[0.97] shadow-[0_15px_40px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all ' +
-        (hasCatfishAd(pathname) ? 'bottom-28 sm:bottom-32 ' : 'bottom-5 ') +
-        (isCollapsed ? 'w-[min(94vw,360px)]' : 'w-[min(96vw,460px)]')
-      }
-    >
-      <div className="h-0.5 w-full bg-gradient-to-r from-primary via-orange-500 to-red-500" />
+    <>
+      {hasMix && (
+        <iframe
+          key={currentMix?.mixcloudPath}
+          ref={iframeRef}
+          title="RIENG audio transport"
+          src={getAudioWidgetUrl(currentMix!.mixcloudPath!)}
+          width="360"
+          height="60"
+          frameBorder="0"
+          allow="autoplay"
+          loading="eager"
+          aria-hidden="true"
+          tabIndex={-1}
+          className="fixed -left-[10000px] top-0 h-[60px] w-[360px] opacity-0 pointer-events-none"
+        />
+      )}
 
-      <div className="flex items-center gap-3 px-3 py-3">
-        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10">
-          <Image
-            src={currentShow.image || '/Rieng_Radio.jpg'}
-            alt={currentShow.title}
-            fill
-            className="object-cover"
-          />
-          {isPlaying && <div className="absolute inset-0 bg-primary/20 animate-pulse" />}
-        </div>
+      <aside
+        className={
+          'fixed right-5 z-50 pointer-events-auto overflow-hidden rounded-2xl border border-white/10 bg-[#080808]/[0.97] shadow-[0_15px_40px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all ' +
+          (hasCatfishAd(pathname) ? 'bottom-28 sm:bottom-32 ' : 'bottom-5 ') +
+          (isCollapsed ? 'w-[min(94vw,360px)]' : 'w-[min(96vw,460px)]')
+        }
+      >
+        <div className="h-0.5 w-full bg-gradient-to-r from-primary via-orange-500 to-red-500" />
 
-        <div className="min-w-0 flex-1">
-          <div className="mb-0.5 flex items-center gap-1.5">
-            <Radio size={11} aria-hidden="true" className="text-primary" />
-            <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
-              {isPlaying ? 'RIENG · Playing' : 'RIENG · Audio player'}
-            </span>
+        <div className="flex items-center gap-3 px-3 py-3">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10">
+            <Image
+              src={currentShow.image || '/Rieng_Radio.jpg'}
+              alt={currentShow.title}
+              fill
+              className="object-cover"
+            />
+            {isPlaying && <div className="absolute inset-0 bg-primary/20 animate-pulse" />}
           </div>
-          <p className="truncate text-xs font-black uppercase tracking-tight text-white">{currentShow.title}</p>
-          <p className="truncate text-[10px] font-semibold text-gray-400">
-            {hasMix ? currentMix?.title : 'Politriks & Newsment · Talk / current affairs'}
-          </p>
-          {!isCollapsed && (
-            <p className="mt-0.5 truncate text-[9px] text-gray-500">
-              {hasMix
-                ? `${currentMix?.dj ?? 'RIENG'} · ${scheduledShow?.schedule ?? 'Selected mix'} · ${isManualSelection ? 'Manual pick' : 'Schedule'}`
-                : 'Music is paused for this programme.'}
-            </p>
-          )}
-        </div>
 
-        {hasMix && (
+          <div className="min-w-0 flex-1">
+            <div className="mb-0.5 flex items-center gap-1.5">
+              <Radio size={11} aria-hidden="true" className="text-primary" />
+              <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
+                {playerError ? 'RIENG · Connection error' : isPlaying ? 'RIENG · Playing' : 'RIENG · Audio player'}
+              </span>
+            </div>
+            <p className="truncate text-xs font-black uppercase tracking-tight text-white">{currentShow.title}</p>
+            <p className="truncate text-[10px] font-semibold text-gray-400">
+              {hasMix ? currentMix?.title : 'Politriks & Newsment · Talk / current affairs'}
+            </p>
+            {!isCollapsed && (
+              <p className="mt-0.5 truncate text-[9px] text-gray-500">
+                {playerError
+                  ? 'Audio connection failed. Refresh to retry.'
+                  : hasMix
+                    ? `${currentMix?.dj ?? 'RIENG'} · ${scheduledShow?.schedule ?? 'Selected mix'} · ${isManualSelection ? 'Manual pick' : 'Schedule'}`
+                    : 'Music is paused for this programme.'}
+              </p>
+            )}
+          </div>
+
+          {hasMix && (
+            <button
+              type="button"
+              onClick={togglePlayback}
+              disabled={!playerReady || playerError}
+              className={
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-50 ' +
+                (isPlaying ? 'bg-primary text-white' : 'bg-white text-black hover:bg-primary hover:text-white')
+              }
+              title={isPlaying ? 'Pause audio' : 'Play audio'}
+              aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+            >
+              {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={togglePlayback}
-            disabled={!playerReady}
-            className={
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-50 ' +
-              (isPlaying ? 'bg-primary text-white' : 'bg-white text-black hover:bg-primary hover:text-white')
-            }
-            title={isPlaying ? 'Pause audio' : 'Play audio'}
-            aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+            onClick={() => setIsCollapsed((value) => !value)}
+            className="flex h-8 w-7 shrink-0 items-center justify-center text-white/50 transition-colors hover:text-white"
+            title={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
+            aria-label={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
           >
-            {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+            {isCollapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
           </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setIsCollapsed((value) => !value)}
-          className="flex h-8 w-7 shrink-0 items-center justify-center text-white/50 transition-colors hover:text-white"
-          title={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
-          aria-label={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
-        >
-          {isCollapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-        </button>
-      </div>
-
-      {hasMix && (
-        <div className="border-t border-white/10 bg-black/40 px-3 py-2">
-          <iframe
-            key={currentMix?.mixcloudPath}
-            ref={iframeRef}
-            title={`Audio-only Mixcloud player: ${currentMix?.title ?? 'RIENG mix'}`}
-            src={getAudioWidgetUrl(currentMix!.mixcloudPath!)}
-            width="100%"
-            height="60"
-            frameBorder="0"
-            allow="autoplay"
-            loading="eager"
-            className="block w-full border-0"
-          />
-          {playerError && (
-            <a
-              href={currentMix?.mixcloudUrl ?? 'https://www.mixcloud.com/'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-amber-300 underline"
-            >
-              <Headphones size={11} /> Open this audio mix on Mixcloud
-            </a>
-          )}
-          {!playerReady && !playerError && (
-            <p className="mt-1 text-[9px] text-gray-500">Connecting to audio…</p>
-          )}
         </div>
-      )}
-    </aside>
+      </aside>
+    </>
   )
 }
