@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, rateLimit } from '@/lib/supabase-admin';
 import { EVENT_TICKET_PRICES } from '@/lib/event-tickets';
 import { digest } from '@/lib/sales-security';
+import { radioBackendFetch } from '@/lib/radio-backend';
 
 export const runtime = 'nodejs';
 
@@ -69,15 +70,9 @@ export async function POST(request: NextRequest) {
 
     if (orderError || !order) throw new Error('Your ticket order could not be created.');
 
-    const secret = process.env.PAYSTACK_SECRET_KEY;
-    if (!secret) {
-      await adminDb().from('event_ticket_orders').update({ payment_status: 'failed' }).eq('id', order.id);
-      return NextResponse.json({ error: 'Ticket payments are temporarily unavailable. Please contact RIENG.' }, { status: 503 });
-    }
-
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+    const response = await radioBackendFetch('/paystack/initialize', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: buyerEmail,
         amount: amountKsh * 100,
@@ -96,7 +91,6 @@ export async function POST(request: NextRequest) {
         },
         channels: ['card', 'mobile_money', 'ussd', 'bank_transfer'],
       }),
-      cache: 'no-store',
     });
 
     const payload = await response.json().catch(() => null) as { status?: boolean; message?: string; data?: { authorization_url?: string } } | null;
