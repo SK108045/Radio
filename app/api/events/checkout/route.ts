@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, rateLimit } from '@/lib/supabase-admin';
 import { EVENT_TICKET_PRICES } from '@/lib/event-tickets';
+import { digest } from '@/lib/sales-security';
 
 export const runtime = 'nodejs';
 
@@ -36,7 +37,8 @@ export async function POST(request: NextRequest) {
     if (ticketCount !== 1 && ticketCount !== 2) return NextResponse.json({ error: 'Choose one or two tickets.' }, { status: 400 });
 
     const forwardedFor = request.headers.get('x-forwarded-for') || 'unknown';
-    await rateLimit(`event-checkout:${forwardedFor.split(',')[0].trim()}`, 8, 900);
+    const clientIp = forwardedFor.split(',')[0].trim() || 'unknown';
+    await rateLimit(`event-checkout:${digest(clientIp)}`, 8, 900);
 
     const { data: event, error: eventError } = await adminDb()
       .from('event_ticket_events')
