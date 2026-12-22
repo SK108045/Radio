@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import SmoothScroll from '@/components/SmoothScroll'
 import { RadioProvider } from '@/context/RadioContext'
-import FloatingRadioBar from '@/components/FloatingRadioBar'
+import DJMixPlayerDock from '@/components/DJMixPlayerDock'
 import './globals.css'
 
 const geistSans = Geist({
@@ -53,7 +53,7 @@ export default function RootLayout({
         <RadioProvider>
           <SmoothScroll />
           {children}
-          <FloatingRadioBar />
+          <DJMixPlayerDock />
           {process.env.NODE_ENV === 'production' && <Analytics />}
         </RadioProvider>
       </body>

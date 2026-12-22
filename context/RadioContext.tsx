@@ -1,213 +1,85 @@
 'use client'
 
-import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
-import { usePathname } from 'next/navigation'
-import { getCurrentShow, ShowDetails } from '@/lib/getCurrentShow'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { getCurrentShow, getNairobiClock } from '@/lib/getCurrentShow'
+import { DJ_MIXES, getMixForShow, type DJMix } from '@/lib/djMixes'
 
-const STREAM_URL = 'https://mixes.casacam.net/listen/rieng_radio/radio.mp3'
-
-interface RadioContextValue {
+type RadioContextValue = {
+  currentShow: { title: string; host: string; image: string }
+  currentMix: DJMix | null
+  selectMix: (mixId: string) => void
+  isManualSelection: boolean
   isPlaying: boolean
-  currentShow: ShowDetails
-  togglePlay: () => void
-  play: () => Promise<void>
+  setIsPlaying: (playing: boolean) => void
   pause: () => void
-  hasInteracted: boolean
-  volume: number
-  setVolume: (v: number) => void
-  toggleMute: () => void
+  registerPauseHandler: (handler: (() => void) | null) => void
 }
 
 const RadioContext = createContext<RadioContextValue | null>(null)
 
-// Global reference across client navigation so audio is never destroyed between pages
-let globalAudio: HTMLAudioElement | null = null
+function getScheduledShow() {
+  const { hour, minute } = getNairobiClock()
+  return getCurrentShow(0, hour, minute)
+}
 
 export function RadioProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [hasInteracted, setHasInteracted] = useState(false)
-  const [volume, setVolumeState] = useState(1)
-  const volumeBeforeMute = useRef(1)
-  const [currentShow, setCurrentShow] = useState<ShowDetails>({
+  const [currentShow, setCurrentShow] = useState({
     title: 'RIENG',
     host: 'RIENG',
-    image: '/KarteloandMiracleBaby.jpg',
+    image: '/Rieng_Radio.jpg',
   })
+  const [selectedMixId, setSelectedMixId] = useState('')
+  const [isManualSelection, setIsManualSelection] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const previousSlot = useRef('')
+  const pauseHandlerRef = useRef<(() => void) | null>(null)
 
-  // Update current show based on day/hour
   useEffect(() => {
-    const updateShow = () => {
-      const now = new Date()
-      setCurrentShow(getCurrentShow(now.getDay(), now.getHours(), now.getMinutes()))
+    const updateSchedule = () => {
+      const nextShow = getScheduledShow()
+      setCurrentShow(nextShow)
+
+      if (nextShow.title !== previousSlot.current) {
+        previousSlot.current = nextShow.title
+        setSelectedMixId(getMixForShow(nextShow.title)?.id ?? '')
+        setIsManualSelection(false)
+      }
     }
-    updateShow()
-    const interval = setInterval(updateShow, 60000)
-    return () => clearInterval(interval)
+
+    updateSchedule()
+    const interval = window.setInterval(updateSchedule, 10000)
+    return () => window.clearInterval(interval)
   }, [])
 
-  // The BoB page has its own artist mix; do not mount a competing live-radio stream there.
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    if (pathname === '/bob') {
-      if (globalAudio) {
-        globalAudio.pause()
-        globalAudio.removeAttribute('src')
-        globalAudio.load()
-      }
-      setIsPlaying(false)
-      return
-    }
-
-    if (!globalAudio) {
-      globalAudio = new Audio()
-      globalAudio.preload = 'none'
-      globalAudio.crossOrigin = null
-    }
-
-    const audio = globalAudio
-    // The stream host doesn't return CORS headers. Native media playback doesn't need
-    // anonymous CORS mode, so leave crossOrigin unset to let the browser play the stream.
-    audio.crossOrigin = null
-    // Keep live radio playing across ordinary route changes; only reload if /bob removed it.
-    if (!audio.src) {
-      audio.src = STREAM_URL
-      audio.preload = 'auto'
-      audio.load()
-    }
-
-    const handlePlay = () => setIsPlaying(true)
-    const handlePause = () => setIsPlaying(false)
-    const handleError = () => {
-      if (isPlaying) {
-        window.setTimeout(() => {
-          if (globalAudio) {
-            globalAudio.crossOrigin = null
-            globalAudio.src = STREAM_URL
-            globalAudio.load()
-            globalAudio.play().catch(() => {})
-          }
-        }, 2000)
-      }
-    }
-
-    audio.addEventListener('play', handlePlay)
-    audio.addEventListener('pause', handlePause)
-    audio.addEventListener('error', handleError)
-
-    setIsPlaying(!audio.paused)
-
-    const tryAutoplay = async () => {
-      try {
-        await audio.play()
-        setIsPlaying(true)
-        setHasInteracted(true)
-      } catch {
-        // Browser requires a user gesture before starting audible playback.
-        setIsPlaying(false)
-      }
-    }
-
-    void tryAutoplay()
-
-    return () => {
-      audio.removeEventListener('play', handlePlay)
-      audio.removeEventListener('pause', handlePause)
-      audio.removeEventListener('error', handleError)
-    }
-  }, [pathname])
-
-  // Don't let the global stream's first-tap unlocker compete with the BoB mix.
-  useEffect(() => {
-    if (pathname === '/bob') {
-      if (globalAudio && !globalAudio.paused) globalAudio.pause()
-      return
-    }
-    if (hasInteracted && isPlaying) return
-
-    const unlockAndPlay = async () => {
-      if (!globalAudio) return
-
-      try {
-        if (globalAudio.paused && globalAudio.src) {
-          await globalAudio.play()
-          setIsPlaying(true)
-        }
-        setHasInteracted(true)
-      } catch {
-        // Playback is unavailable until the stream can be loaded or a gesture is allowed.
-      }
-    }
-
-    const trustedEvents = ['pointerdown', 'click', 'touchstart', 'keydown']
-    trustedEvents.forEach((evt) => {
-      window.addEventListener(evt, unlockAndPlay, { capture: true, once: true })
-    })
-
-    return () => {
-      trustedEvents.forEach((evt) => {
-        window.removeEventListener(evt, unlockAndPlay, { capture: true })
-      })
-    }
-  }, [hasInteracted, isPlaying, pathname])
-
-  const play = useCallback(async () => {
-    if (!globalAudio) return
-    try {
-      if (!globalAudio.src) {
-        globalAudio.crossOrigin = null
-        globalAudio.src = STREAM_URL
-        globalAudio.load()
-      }
-      await globalAudio.play()
-      setIsPlaying(true)
-      setHasInteracted(true)
-    } catch {
-      setIsPlaying(false)
-    }
+  const selectMix = useCallback((mixId: string) => {
+    const mix = DJ_MIXES.find((item) => item.id === mixId)
+    if (!mix?.youtubeId) return
+    setSelectedMixId(mixId)
+    setIsManualSelection(true)
   }, [])
 
   const pause = useCallback(() => {
-    if (!globalAudio) return
-    globalAudio.pause()
+    pauseHandlerRef.current?.()
     setIsPlaying(false)
   }, [])
 
-  const togglePlay = useCallback(async () => {
-    if (!globalAudio) return
-    if (!globalAudio.paused) {
-      pause()
-    } else {
-      await play()
-    }
-  }, [play, pause])
-
-  const setVolume = useCallback((val: number) => {
-    const clamped = Math.max(0, Math.min(1, val))
-    if (clamped > 0) volumeBeforeMute.current = clamped
-    setVolumeState(clamped)
-    if (globalAudio) {
-      globalAudio.volume = clamped
-    }
+  const registerPauseHandler = useCallback((handler: (() => void) | null) => {
+    pauseHandlerRef.current = handler
   }, [])
 
-  const toggleMute = useCallback(() => {
-    setVolume(volume === 0 ? volumeBeforeMute.current : 0)
-  }, [volume, setVolume])
+  const currentMix = DJ_MIXES.find((mix) => mix.id === selectedMixId) ?? null
 
   return (
     <RadioContext.Provider
       value={{
-        isPlaying,
         currentShow,
-        togglePlay,
-        play,
+        currentMix,
+        selectMix,
+        isManualSelection,
+        isPlaying,
+        setIsPlaying,
         pause,
-        hasInteracted,
-        volume,
-        setVolume,
-        toggleMute,
+        registerPauseHandler,
       }}
     >
       {children}
@@ -216,7 +88,7 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useRadio() {
-  const ctx = useContext(RadioContext)
-  if (!ctx) throw new Error('useRadio must be used inside <RadioProvider>')
-  return ctx
+  const context = useContext(RadioContext)
+  if (!context) throw new Error('useRadio must be used inside <RadioProvider>')
+  return context
 }
