@@ -18,6 +18,7 @@ type MixcloudWidget = {
   play: () => Promise<unknown>
   pause: () => Promise<unknown>
   seek: (seconds: number) => Promise<boolean>
+  getIsPaused: () => Promise<boolean>
   events: {
     play: MixcloudEvent
     pause: MixcloudEvent
@@ -79,15 +80,17 @@ function loadMixcloudApi(): Promise<MixcloudApi> {
   return mixcloudApiPromise
 }
 
+// Use player-widget.mixcloud.com directly rather than www.mixcloud.com so the
+// iframe does not cross-origin redirect and lose its delegated autoplay policy,
+// and matches widgetApi.js's target postMessage origin.
 function getAudioWidgetUrl(path: string) {
   const query = new URLSearchParams({
     hide_cover: '1',
     mini: '1',
     feed: path,
     light: '0',
-    autoplay: '1',
   })
-  return `https://www.mixcloud.com/widget/iframe/?${query.toString()}`
+  return `https://player-widget.mixcloud.com/widget/iframe/?${query.toString()}`
 }
 
 export default function FloatingRadioBar() {
@@ -102,12 +105,16 @@ export default function FloatingRadioBar() {
   } = useRadio()
 
   const [isCollapsed, setIsCollapsed] = useState(false)
+  const [iframeLoaded, setIframeLoaded] = useState(false)
   const [playerReady, setPlayerReady] = useState(false)
   const [playerError, setPlayerError] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const widgetRef = useRef<MixcloudWidget | null>(null)
   const currentMixRef = useRef(currentMix)
+  const isPlayingRef = useRef(isPlaying)
   const hasInteractedRef = useRef(false)
+  const userPausedRef = useRef(false)
+  const pendingPlayRef = useRef(false)
 
   const excludedRoute =
     pathname === '/bob' ||
@@ -118,12 +125,40 @@ export default function FloatingRadioBar() {
     currentMixRef.current = currentMix
   }, [currentMix])
 
-  // Browsers may block sound-on autoplay on a first visit. Start on the
-  // first ordinary interaction anywhere on the site, not a second player click.
   useEffect(() => {
-    const activateAudio = () => {
+    isPlayingRef.current = isPlaying
+  }, [isPlaying])
+
+  // Reset iframe readiness when the active mix or route changes.
+  useEffect(() => {
+    setIframeLoaded(false)
+    setPlayerReady(false)
+    setPlayerError(false)
+    setIsPlaying(false)
+    if (isManualSelection) {
+      userPausedRef.current = false
+      pendingPlayRef.current = true
+    }
+  }, [currentMix?.mixcloudPath, excludedRoute, isManualSelection, setIsPlaying])
+
+  // Browsers may block sound-on autoplay on a first visit. Retry playback on
+  // the first ordinary interaction anywhere outside the player controls,
+  // unless the listener already paused or playback has started.
+  useEffect(() => {
+    const activateAudio = (event: Event) => {
       hasInteractedRef.current = true
-      void widgetRef.current?.play().catch(() => undefined)
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-radio-control]')) {
+        return
+      }
+      if (userPausedRef.current || isPlayingRef.current) {
+        return
+      }
+      if (widgetRef.current) {
+        void widgetRef.current.play().catch(() => undefined)
+      } else {
+        pendingPlayRef.current = true
+      }
     }
 
     window.addEventListener('pointerdown', activateAudio, true)
@@ -135,12 +170,13 @@ export default function FloatingRadioBar() {
     }
   }, [])
 
+  // Initialise the Mixcloud Widget API only after the iframe has loaded
+  // player-widget.mixcloud.com so postMessage targetOrigin matches cleanly.
   useEffect(() => {
-    if (excludedRoute || !currentMix?.mixcloudPath) {
-      setPlayerReady(false)
-      setPlayerError(false)
-      setIsPlaying(false)
-      registerPauseHandler(null)
+    if (excludedRoute || !currentMix?.mixcloudPath || !iframeLoaded) {
+      if (excludedRoute || !currentMix?.mixcloudPath) {
+        registerPauseHandler(null)
+      }
       return
     }
 
@@ -148,10 +184,6 @@ export default function FloatingRadioBar() {
     let activeWidget: MixcloudWidget | null = null
     let detachEvents: (() => void) | null = null
     const activePath = currentMix.mixcloudPath
-
-    setPlayerReady(false)
-    setPlayerError(false)
-    setIsPlaying(false)
 
     loadMixcloudApi()
       .then((api) => {
@@ -161,23 +193,32 @@ export default function FloatingRadioBar() {
         activeWidget = widget
 
         const onPlay = () => {
-          if (!disposed) setIsPlaying(true)
+          if (!disposed) {
+            isPlayingRef.current = true
+            pendingPlayRef.current = false
+            setIsPlaying(true)
+          }
         }
         const onPause = () => {
-          if (!disposed) setIsPlaying(false)
+          if (!disposed) {
+            isPlayingRef.current = false
+            setIsPlaying(false)
+          }
         }
         const onEnded = () => {
           if (disposed || currentMixRef.current?.mixcloudPath !== activePath) return
+          if (userPausedRef.current) return
           void widget.seek(0).then(() => widget.play()).catch(() => setIsPlaying(false))
         }
         const onError = () => {
           if (!disposed) {
+            isPlayingRef.current = false
             setPlayerError(true)
             setIsPlaying(false)
           }
         }
 
-        void widget.ready.then(() => {
+        void widget.ready.then(async () => {
           if (disposed) return
 
           widget.events.play.on(onPlay)
@@ -194,18 +235,21 @@ export default function FloatingRadioBar() {
           widgetRef.current = widget
           setPlayerReady(true)
           registerPauseHandler(() => {
+            userPausedRef.current = true
+            pendingPlayRef.current = false
             void widget.pause().catch(() => setIsPlaying(false))
           })
 
-          // Best effort on entry. If the browser rejects autoplay, the global
-          // pointer/keyboard listener retries inside the visitor's first gesture.
-          void widget.play().catch(() => {
-            if (!disposed) setIsPlaying(false)
-          })
-          if (hasInteractedRef.current) {
-            void widget.play().catch(() => {
-              if (!disposed) setIsPlaying(false)
-            })
+          // Attempt playback if the visitor hasn't explicitly paused.
+          if (!userPausedRef.current || pendingPlayRef.current) {
+            pendingPlayRef.current = false
+            await widget.play().catch(() => undefined)
+          }
+
+          const paused = await widget.getIsPaused().catch(() => true)
+          if (!disposed) {
+            isPlayingRef.current = !paused
+            setIsPlaying(!paused)
           }
         }).catch(() => {
           if (!disposed) setPlayerError(true)
@@ -222,15 +266,24 @@ export default function FloatingRadioBar() {
       if (activeWidget) void activeWidget.pause().catch(() => undefined)
       if (widgetRef.current === activeWidget) widgetRef.current = null
     }
-  }, [currentMix?.mixcloudPath, excludedRoute, registerPauseHandler, setIsPlaying])
+  }, [currentMix?.mixcloudPath, excludedRoute, iframeLoaded, registerPauseHandler, setIsPlaying])
 
   const togglePlayback = () => {
+    hasInteractedRef.current = true
     const widget = widgetRef.current
-    if (!widget) return
+    if (!widget) {
+      userPausedRef.current = false
+      pendingPlayRef.current = true
+      return
+    }
 
-    if (isPlaying) {
+    if (isPlayingRef.current) {
+      userPausedRef.current = true
+      pendingPlayRef.current = false
       void widget.pause().catch(() => setIsPlaying(false))
     } else {
+      userPausedRef.current = false
+      pendingPlayRef.current = false
       void widget.play().catch(() => setIsPlaying(false))
     }
   }
@@ -251,11 +304,12 @@ export default function FloatingRadioBar() {
           width="360"
           height="60"
           frameBorder="0"
-          allow="autoplay"
+          allow="autoplay; encrypted-media; fullscreen; idle-detection; speaker-selection; web-share"
           loading="eager"
           aria-hidden="true"
           tabIndex={-1}
-          className="fixed -left-[10000px] top-0 h-[60px] w-[360px] opacity-0 pointer-events-none"
+          onLoad={() => setIframeLoaded(true)}
+          className="fixed bottom-0 right-0 -z-10 h-[60px] w-[360px] opacity-0 pointer-events-none"
         />
       )}
 
@@ -283,7 +337,13 @@ export default function FloatingRadioBar() {
             <div className="mb-0.5 flex items-center gap-1.5">
               <Radio size={11} aria-hidden="true" className="text-primary" />
               <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
-                {playerError ? 'RIENG · Connection error' : isPlaying ? 'RIENG · Playing' : 'RIENG · Audio player'}
+                {playerError
+                  ? 'RIENG · Connection error'
+                  : isPlaying
+                    ? 'RIENG · Playing'
+                    : hasMix && !playerReady
+                      ? 'RIENG · Loading audio'
+                      : 'RIENG · Audio player'}
               </span>
             </div>
             <p className="truncate text-xs font-black uppercase tracking-tight text-white">{currentShow.title}</p>
@@ -304,10 +364,11 @@ export default function FloatingRadioBar() {
           {hasMix && (
             <button
               type="button"
+              data-radio-control="true"
               onClick={togglePlayback}
-              disabled={!playerReady || playerError}
+              disabled={playerError}
               className={
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-50 ' +
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
                 (isPlaying ? 'bg-primary text-white' : 'bg-white text-black hover:bg-primary hover:text-white')
               }
               title={isPlaying ? 'Pause audio' : 'Play audio'}
@@ -319,6 +380,7 @@ export default function FloatingRadioBar() {
 
           <button
             type="button"
+            data-radio-control="true"
             onClick={() => setIsCollapsed((value) => !value)}
             className="flex h-8 w-7 shrink-0 items-center justify-center text-white/50 transition-colors hover:text-white"
             title={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
