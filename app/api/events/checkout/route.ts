@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, rateLimit } from '@/lib/supabase-admin';
 import { EVENT_TICKET_PRICES } from '@/lib/event-tickets';
 import { digest } from '@/lib/sales-security';
-import { radioBackendFetch } from '@/lib/radio-backend';
+import { paystackFetch } from '@/lib/radio-backend';
 
 export const runtime = 'nodejs';
 
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 
     if (orderError || !order) throw new Error('Your ticket order could not be created.');
 
-    const response = await radioBackendFetch('/paystack/initialize', {
+    const response = await paystackFetch('/transaction/initialize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
