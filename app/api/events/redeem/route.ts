@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasSalesManagerSession } from '@/lib/sales-manager-auth';
 import { adminDb, rateLimit } from '@/lib/supabase-admin';
+import { digest } from '@/lib/sales-security';
 
 export const runtime = 'nodejs';
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Enter the staff member’s name before scanning.' }, { status: 400 });
     }
 
-    await rateLimit(`event-ticket-scan:${staffName.toLowerCase()}`, 240, 60);
+    await rateLimit(`event-ticket-scan:${digest(staffName.toLowerCase())}`, 240, 60);
     const { data, error } = await adminDb().rpc('event_ticket_redeem', {
       p_ticket_id: ticketId,
       p_staff: staffName,
