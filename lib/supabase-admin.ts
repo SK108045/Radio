@@ -8,6 +8,18 @@ let client: SupabaseClient | undefined
 export function adminDb() {
   if (client) return client
   const auth = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  // Prefer the existing server-side Vercel credentials when present. The
+  // Cloudflare Worker proxy remains a fallback for deployments using it.
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  if (key && url) {
+    client = createClient(url, key, {
+      auth,
+      realtime: { transport: WebSocket as any },
+    })
+    return client
+  }
+
   if (hasRadioBackend()) {
     const backend = radioBackendSupabaseConfig()
     client = createClient(backend.url, backend.key, {
@@ -18,16 +30,7 @@ export function adminDb() {
     return client
   }
 
-  // Compatibility fallback for existing deployments. Production can remove
-  // these direct secrets after Cloudflare Worker secrets are configured.
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  if (!key || !url) throw new Error('Radio Supabase is not configured. Set the Cloudflare backend token or the server-side Supabase service key.')
-  client = createClient(url, key, {
-    auth,
-    realtime: { transport: WebSocket as any },
-  })
-  return client
+  throw new Error('Radio Supabase is not configured. Set the server-side Supabase service key or configure the Cloudflare backend proxy.')
 }
 
 export function requireData<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
