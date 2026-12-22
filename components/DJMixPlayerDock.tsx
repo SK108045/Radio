@@ -79,7 +79,7 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 export default function DJMixPlayerDock() {
   const pathname = usePathname()
   const excludedRoute = pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test'
-  const { currentShow, currentMix, isManualSelection, isPlaying, setIsPlaying } = useRadio()
+  const { currentShow, currentMix, isManualSelection, isPlaying, setIsPlaying, registerPauseHandler } = useRadio()
   const playerRef = useRef<YouTubePlayer | null>(null)
   const hasStartedRef = useRef(false)
   const pauseForScheduleRef = useRef(false)
@@ -209,6 +209,20 @@ export default function DJMixPlayerDock() {
     if (hasStartedRef.current) player.loadVideoById(mix.youtubeId)
     else player.cueVideoById(mix.youtubeId)
   }, [currentMix?.id, excludedRoute, playerReady, setIsPlaying])
+
+
+  useEffect(() => {
+    if (excludedRoute || !playerReady || !playerRef.current) {
+      registerPauseHandler(null)
+      return
+    }
+
+    registerPauseHandler(() => {
+      playerRef.current?.pauseVideo()
+    })
+
+    return () => registerPauseHandler(null)
+  }, [excludedRoute, playerReady, registerPauseHandler])
 
   const scheduledShow = SHOW_SCHEDULE.find((show) => show.title === currentShow.title)
   const talkSlot = !currentMix?.youtubeId
