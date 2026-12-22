@@ -109,7 +109,7 @@ BEGIN
   END IF;
 
   IF COALESCE(cardinality(p_ticket_ids), 0) <> v_order.ticket_count
-     OR (SELECT count(DISTINCT supplied_id) FROM unnest(p_ticket_ids) AS supplied_id) <> v_order.ticket_count THEN
+     OR (SELECT count(DISTINCT ids.ticket_id) FROM unnest(p_ticket_ids) AS ids(ticket_id)) <> v_order.ticket_count THEN
     RAISE EXCEPTION 'The ticket issue count is invalid.';
   END IF;
 
@@ -150,6 +150,7 @@ AS $$
 DECLARE
   v_ticket public.event_tickets%ROWTYPE;
   v_event_title text;
+  v_event_status text;
   v_buyer_name text;
 BEGIN
   SELECT t
@@ -162,11 +163,15 @@ BEGIN
     RETURN jsonb_build_object('status', 'not_found');
   END IF;
 
-  SELECT e.title, o.buyer_name
-  INTO v_event_title, v_buyer_name
+  SELECT e.title, e.status, o.buyer_name
+  INTO v_event_title, v_event_status, v_buyer_name
   FROM public.event_ticket_events AS e
   JOIN public.event_ticket_orders AS o ON o.event_id = e.id
   WHERE e.id = v_ticket.event_id AND o.id = v_ticket.order_id;
+
+  IF v_event_status IN ('cancelled', 'archived') THEN
+    RETURN jsonb_build_object('status', 'cancelled', 'ticket_id', v_ticket.id, 'event_title', v_event_title);
+  END IF;
 
   IF v_ticket.status = 'redeemed' THEN
     RETURN jsonb_build_object(
