@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { ArrowUpRight, Radio } from 'lucide-react'
 import { useRadio } from '@/context/RadioContext'
 import { DJ_MIXES } from '@/lib/djMixes'
@@ -72,6 +73,8 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 export default function DJMixPlayerDock() {
+  const pathname = usePathname()
+  const excludedRoute = pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test'
   const { currentShow, currentMix, isManualSelection, isPlaying, setIsPlaying } = useRadio()
   const playerRef = useRef<YouTubePlayer | null>(null)
   const playerReadyRef = useRef(false)
@@ -86,6 +89,11 @@ export default function DJMixPlayerDock() {
   }, [currentMix])
 
   useEffect(() => {
+    if (excludedRoute) {
+      setIsPlaying(false)
+      return
+    }
+
     let disposed = false
 
     loadYouTubeApi()
@@ -156,11 +164,12 @@ export default function DJMixPlayerDock() {
       playerReadyRef.current = false
       playerRef.current?.destroy()
       playerRef.current = null
+      setIsPlaying(false)
     }
-  }, [setIsPlaying])
+  }, [excludedRoute, setIsPlaying])
 
   useEffect(() => {
-    if (!playerReady || !playerRef.current) return
+    if (excludedRoute || !playerReady || !playerRef.current) return
 
     const player = playerRef.current
     const mix = currentMix
@@ -185,10 +194,12 @@ export default function DJMixPlayerDock() {
     lastMixIdRef.current = mix.id
     if (hasStartedRef.current) player.loadVideoById(mix.youtubeId)
     else player.cueVideoById(mix.youtubeId)
-  }, [currentMix?.id, playerReady, setIsPlaying])
+  }, [currentMix?.id, excludedRoute, playerReady, setIsPlaying])
 
   const scheduledShow = SHOW_SCHEDULE.find((show) => show.title === currentShow.title)
   const talkSlot = !currentMix?.youtubeId
+
+  if (excludedRoute) return null
 
   return (
     <aside className="fixed bottom-3 right-3 z-[70] w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-white/15 bg-[#080808]/[0.98] shadow-[0_18px_60px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:bottom-5 sm:right-5">
