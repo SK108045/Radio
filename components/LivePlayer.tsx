@@ -16,16 +16,16 @@ export default function LivePlayer() {
             <div>
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-primary">
                 <Radio size={14} aria-hidden="true" />
-                {isPlaying ? 'Playing on RIENG' : 'RIENG Mix Room'}
+                {isPlaying ? 'Playing on RIENG' : 'RIENG Audio Player'}
               </div>
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-gray-500">Scheduled now · {currentShow.host}</p>
               <h2 className="text-3xl font-black uppercase tracking-tight text-white sm:text-4xl">{currentShow.title}</h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-400">
-                {currentMix?.youtubeId
-                  ? currentMix.title + ' — ' + currentMix.dj + (isManualSelection ? ' · Manual selection' : ' · Scheduled mix')
+                {currentMix?.mixcloudPath
+                  ? currentMix.title + ' — ' + currentMix.dj + (isManualSelection ? ' · Manual selection' : ' · Scheduled audio mix')
                   : 'This is a talk and news slot. No DJ mix is assigned during this programme.'}
               </p>
-              <p className="mt-3 text-xs text-gray-500">The schedule follows Nairobi time (EAT). DJ mixes attempt to start as soon as the site loads. If your browser blocks sound, tap or click once to enable audio.</p>
+              <p className="mt-3 text-xs text-gray-500">Audio-only mixes play in the compact RIENG dock. Browser autoplay settings may require one press of Play.</p>
             </div>
             <Link href="/mixes" className="inline-flex w-max items-center gap-3 rounded-full bg-primary px-6 py-4 text-sm font-black uppercase tracking-wider text-white transition hover:bg-orange-600">
               <Headphones size={18} aria-hidden="true" />
