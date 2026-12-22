@@ -15,6 +15,10 @@ export function radioBackendUrl(path: string) {
   return new URL(path, baseUrl).toString();
 }
 
+export function hasRadioBackend() {
+  return Boolean(process.env.RADIO_BACKEND_TOKEN);
+}
+
 export async function radioBackendFetch(path: string, init: RequestInit = {}) {
   const { token } = getBackendConfig();
   const headers = new Headers(init.headers);
@@ -33,4 +37,17 @@ export function radioBackendSupabaseConfig() {
     return fetch(new Request(request, { headers, cache: 'no-store' }));
   };
   return { url: `${baseUrl}/supabase`, key: 'radio-cloudflare-service-proxy', fetch: proxyFetch };
+}
+
+export async function paystackFetch(path: string, init: RequestInit = {}) {
+  if (hasRadioBackend()) return radioBackendFetch(path, init);
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) throw new Error('Paystack is not configured. Add its secret to the Cloudflare Worker or the server environment.');
+  const headers = new Headers(init.headers);
+  headers.set('authorization', `Bearer ${secret}`);
+  return fetch(new URL(path, 'https://api.paystack.co'), {
+    ...init,
+    headers,
+    cache: 'no-store',
+  });
 }
