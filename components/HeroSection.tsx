@@ -33,18 +33,18 @@ export default function HeroSection() {
         <div className="text-center">
           <div className={`${styles.heroEnter} inline-flex items-center gap-2.5 rounded-full border border-primary/30 bg-black/40 px-4 py-2 mb-6 backdrop-blur-md`}>
             <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-primary ${styles.liveDot}`} />
-            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-orange-200">Straight out of Nairobi. Always on.</span>
+            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.2em] text-orange-200">Straight out of Nairobi. Curated for the 254.</span>
           </div>
           <h1 className={`${styles.heroEnter} text-5xl sm:text-6xl md:text-7xl font-extrabold text-white mb-6 tracking-tight text-balance uppercase drop-shadow-xl`} style={{ animationDelay: '80ms' }}>
             Welcome to <span className="text-primary drop-shadow-[0_0_15px_rgba(255,107,53,0.5)]">RIENG</span>
           </h1>
           <p className={`${styles.heroEnter} text-lg md:text-2xl text-gray-300 mb-8 max-w-3xl mx-auto text-balance font-medium leading-relaxed drop-shadow`} style={{ animationDelay: '160ms' }}>
-            The pulse of Kenyan youth culture. Sheng, comedy, podcasts, and the sickest live mixes. 
+            The pulse of Kenyan youth culture. Sheng, comedy, podcasts, and real DJ mixes. 
           </p>
           <div className={`${styles.heroEnter} flex flex-col sm:flex-row gap-3 justify-center`} style={{ animationDelay: '240ms' }}>
-            <Link href="#live-player" className={`${styles.primaryButton} inline-flex items-center justify-center gap-3 bg-primary text-white px-8 py-4 rounded-full font-bold hover:bg-orange-600 transition-all text-base shadow-lg shadow-primary/20 hover:-translate-y-1`}>
+            <Link href="/mixes" className={`${styles.primaryButton} inline-flex items-center justify-center gap-3 bg-primary text-white px-8 py-4 rounded-full font-bold hover:bg-orange-600 transition-all text-base shadow-lg shadow-primary/20 hover:-translate-y-1`}>
               <Headphones size={19} aria-hidden="true" />
-              Tune In Live
+              Play DJ Mixes
               <span aria-hidden="true" className="flex items-center gap-0.5 h-4 ml-1">
                 {[0, 1, 2, 3].map(i => <span key={i} className={styles.miniBar} style={{ animationDelay: `${i * -180}ms` }} />)}
               </span>
