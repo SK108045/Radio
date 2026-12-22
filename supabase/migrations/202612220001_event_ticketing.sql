@@ -75,8 +75,8 @@ RETURNS TABLE (
   qr_object_key text
 )
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
+SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_order public.event_ticket_orders%ROWTYPE;
@@ -144,8 +144,8 @@ CREATE OR REPLACE FUNCTION public.event_ticket_redeem(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
+SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_ticket public.event_tickets%ROWTYPE;
