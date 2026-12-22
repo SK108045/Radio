@@ -43,7 +43,7 @@ export async function paystackFetch(path: string, init: RequestInit = {}) {
   if (hasRadioBackend()) {
     const workerPath = path === '/transaction/initialize'
       ? '/paystack/initialize'
-      : path.replace(/^\\/transaction\\/verify\\//, '/paystack/verify/');
+      : path.replace(/^\/transaction\/verify\//, '/paystack/verify/');
     return radioBackendFetch(workerPath, init);
   }
   const secret = process.env.PAYSTACK_SECRET_KEY;
