@@ -64,6 +64,10 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
         script = document.createElement('script')
         script.src = 'https://www.youtube.com/iframe_api'
         script.async = true
+        script.onerror = () => {
+          youtubeApiPromise = null
+          reject(new Error('Could not load the YouTube IFrame API.'))
+        }
         document.head.appendChild(script)
       }
     })
@@ -83,6 +87,7 @@ export default function DJMixPlayerDock() {
   const lastMixIdRef = useRef<string | null>(null)
   const currentMixRef = useRef(currentMix)
   const [playerReady, setPlayerReady] = useState(false)
+  const [playerError, setPlayerError] = useState(false)
 
   useEffect(() => {
     currentMixRef.current = currentMix
@@ -121,6 +126,7 @@ export default function DJMixPlayerDock() {
               event.target.getIframe().setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
               playerReadyRef.current = true
               setPlayerReady(true)
+              setPlayerError(false)
 
               const mix = currentMixRef.current
               if (mix?.youtubeId) {
@@ -130,6 +136,11 @@ export default function DJMixPlayerDock() {
                 lastMixIdRef.current = mix?.id ?? null
                 event.target.stopVideo()
               }
+            },
+            onError: () => {
+              if (disposed) return
+              setPlayerError(true)
+              setIsPlaying(false)
             },
             onStateChange: (event: YouTubeEvent) => {
               if (disposed) return
@@ -192,6 +203,7 @@ export default function DJMixPlayerDock() {
     if (lastMixIdRef.current === mix.id) return
 
     lastMixIdRef.current = mix.id
+    setPlayerError(false)
     if (hasStartedRef.current) player.loadVideoById(mix.youtubeId)
     else player.cueVideoById(mix.youtubeId)
   }, [currentMix?.id, excludedRoute, playerReady, setIsPlaying])
@@ -225,7 +237,15 @@ export default function DJMixPlayerDock() {
             <p className="mt-2 max-w-xs text-xs leading-5 text-gray-400">Talk and current affairs are scheduled here. Music pauses so the programme category stays correct.</p>
           </div>
         )}
-        {!playerReady && !talkSlot && (
+        {playerError && !talkSlot && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#101010] px-6 text-center">
+            <Radio size={22} className="mb-3 text-primary" aria-hidden="true" />
+            <p className="text-sm font-black uppercase text-white">This mix cannot be embedded</p>
+            <p className="mt-2 max-w-xs text-xs leading-5 text-gray-400">The uploader may have disabled embedding, or YouTube may restrict this video in your region.</p>
+            <Link href={currentMix?.youtubeUrl ?? '/mixes'} target={currentMix?.youtubeUrl ? '_blank' : undefined} rel="noopener noreferrer" className="mt-3 text-xs font-black uppercase tracking-wider text-primary hover:text-orange-200">Open on YouTube</Link>
+          </div>
+        )}
+        {!playerReady && !playerError && !talkSlot && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/70 text-xs font-bold text-gray-300">
             Connecting to YouTube…
           </div>
