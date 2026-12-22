@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { radioBackendFetch } from '@/lib/radio-backend'
+import { paystackFetch } from '@/lib/radio-backend'
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const protocol = host.includes('localhost') ? 'http' : 'https'
     const defaultCallback = `${protocol}://${host}/other-artists?payment=success&trackId=${encodeURIComponent(songId || '')}`
 
-    const response = await radioBackendFetch('/paystack/initialize', {
+    const response = await paystackFetch('/transaction/initialize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
