@@ -53,7 +53,7 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
 
   const selectMix = useCallback((mixId: string) => {
     const mix = DJ_MIXES.find((item) => item.id === mixId)
-    if (!mix?.youtubeId) return
+    if (!mix?.mixcloudPath) return
     setSelectedMixId(mixId)
     setIsManualSelection(true)
   }, [])
