@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import Link from 'next/link'
 import { Check, Copy, LockKeyhole, LogOut, Radio, UserPlus, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -158,11 +159,16 @@ export function ArtistManagerDashboard({ artists }: { artists: ManagedArtist[] }
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Artist manager</h1>
             <p className="mt-2 text-sm text-muted-foreground">Register an artist, then send them their one-time signup link.</p>
           </div>
-          <form action={logoutSalesManagerAction}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/sales/artist-manager/tickets" className="inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/15">
+              Event tickets
+            </Link>
+            <form action={logoutSalesManagerAction}>
             <Button type="submit" variant="outline" className="gap-2">
               <LogOut className="h-4 w-4" /> Sign out
             </Button>
-          </form>
+            </form>
+          </div>
         </header>
 
         <section className="mb-8 grid gap-3 sm:grid-cols-3">
