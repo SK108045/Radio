@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { adminDb } from '@/lib/supabase-admin';
 import { makeEventTicketQrSvg, storeEventTicketQr } from '@/lib/event-tickets';
+import { radioBackendFetch } from '@/lib/radio-backend';
 import { CheckCircle2, CircleAlert, LoaderCircle, Ticket } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -52,13 +53,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
       if (orderError) throw new Error('Your order could not be loaded. Please refresh this page.');
       if (!order) throw new Error('No ticket order matches this payment reference.');
 
-      const secret = process.env.PAYSTACK_SECRET_KEY;
-      if (!secret) throw new Error('Payment verification is temporarily unavailable.');
-
-      const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-        headers: { Authorization: `Bearer ${secret}` },
-        cache: 'no-store',
-      });
+      const response = await radioBackendFetch(`/paystack/verify/${encodeURIComponent(reference)}`);
       const paymentPayload = await response.json().catch(() => null) as VerifyPayload | null;
       const payment = paymentPayload?.data;
 
