@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowUpRight, Radio } from 'lucide-react'
+import { ArrowUpRight, Radio, Volume2 } from 'lucide-react'
 import { useRadio } from '@/context/RadioContext'
 import { DJ_MIXES } from '@/lib/djMixes'
 import { SHOW_SCHEDULE } from '@/lib/showSchedule'
@@ -15,6 +15,9 @@ type YouTubePlayer = {
   stopVideo: () => void
   seekTo: (seconds: number, allowSeekAhead: boolean) => void
   playVideo: () => void
+  mute: () => void
+  unMute: () => void
+  setVolume: (volume: number) => void
   getPlayerState: () => number
   getIframe: () => HTMLIFrameElement
   destroy: () => void
@@ -22,7 +25,7 @@ type YouTubePlayer = {
 
 type YouTubeEvent = {
   target: YouTubePlayer
-  data: number
+  data?: number
 }
 
 type YouTubeApi = {
@@ -85,8 +88,38 @@ export default function DJMixPlayerDock() {
   const pauseForScheduleRef = useRef(false)
   const lastMixIdRef = useRef<string | null>(null)
   const currentMixRef = useRef(currentMix)
+  const mutedByPolicyRef = useRef(false)
+  const userInteractedRef = useRef(false)
   const [playerReady, setPlayerReady] = useState(false)
   const [playerError, setPlayerError] = useState(false)
+  const [mutedAutoplay, setMutedAutoplay] = useState(false)
+
+  const enableSound = useCallback(() => {
+    userInteractedRef.current = true
+    const player = playerRef.current
+    if (!player) return
+
+    player.unMute()
+    player.setVolume(100)
+    player.playVideo()
+    mutedByPolicyRef.current = false
+    setMutedAutoplay(false)
+  }, [])
+
+  useEffect(() => {
+    const handleUserGesture = () => {
+      if (mutedByPolicyRef.current) enableSound()
+    }
+
+    // The first tap/click anywhere on the page unlocks audio after muted autoplay.
+    window.addEventListener('pointerdown', handleUserGesture, true)
+    window.addEventListener('keydown', handleUserGesture, true)
+
+    return () => {
+      window.removeEventListener('pointerdown', handleUserGesture, true)
+      window.removeEventListener('keydown', handleUserGesture, true)
+    }
+  }, [enableSound])
 
   useEffect(() => {
     currentMixRef.current = currentMix
@@ -95,8 +128,10 @@ export default function DJMixPlayerDock() {
   useEffect(() => {
     if (excludedRoute) {
       hasStartedRef.current = false
+      mutedByPolicyRef.current = false
       setPlayerReady(false)
       setPlayerError(false)
+      setMutedAutoplay(false)
       setIsPlaying(false)
       return
     }
@@ -105,6 +140,8 @@ export default function DJMixPlayerDock() {
     setPlayerReady(false)
     setPlayerError(false)
     lastMixIdRef.current = null
+    mutedByPolicyRef.current = false
+    setMutedAutoplay(false)
 
     loadYouTubeApi()
       .then((api) => {
@@ -118,7 +155,7 @@ export default function DJMixPlayerDock() {
           height: '270',
           videoId: initialVideoId ?? undefined,
           playerVars: {
-            autoplay: 0,
+            autoplay: 1,
             controls: 1,
             rel: 0,
             playsinline: 1,
@@ -130,6 +167,7 @@ export default function DJMixPlayerDock() {
               if (disposed) return
               const iframe = event.target.getIframe()
               iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+              iframe.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; web-share')
               iframe.style.width = '100%'
               iframe.style.height = '100%'
               iframe.style.display = 'block'
@@ -139,11 +177,29 @@ export default function DJMixPlayerDock() {
               const mix = currentMixRef.current
               if (mix?.youtubeId) {
                 lastMixIdRef.current = mix.id
-                event.target.cueVideoById(mix.youtubeId)
+                // autoplay=1 starts the initial upload; loadVideoById starts a changed slot.
+                if (mix.youtubeId !== initialVideoId) event.target.loadVideoById(mix.youtubeId)
               } else {
                 lastMixIdRef.current = mix?.id ?? null
                 event.target.stopVideo()
               }
+            },
+            onAutoplayBlocked: (event: YouTubeEvent) => {
+              if (disposed || mutedByPolicyRef.current) return
+
+              if (userInteractedRef.current) {
+                event.target.unMute()
+                event.target.setVolume(100)
+                event.target.playVideo()
+                return
+              }
+
+              // Browsers permit muted autoplay even when audible autoplay is blocked.
+              mutedByPolicyRef.current = true
+              setMutedAutoplay(true)
+              event.target.mute()
+              event.target.setVolume(100)
+              event.target.playVideo()
             },
             onError: () => {
               if (disposed) return
@@ -211,10 +267,9 @@ export default function DJMixPlayerDock() {
 
     lastMixIdRef.current = mix.id
     setPlayerError(false)
-    if (hasStartedRef.current) player.loadVideoById(mix.youtubeId)
-    else player.cueVideoById(mix.youtubeId)
+    // loadVideoById plays immediately; cueVideoById only queues and waits for a Play press.
+    player.loadVideoById(mix.youtubeId)
   }, [currentMix?.id, excludedRoute, playerReady, setIsPlaying])
-
 
   useEffect(() => {
     if (excludedRoute || !playerReady || !playerRef.current) {
@@ -240,7 +295,7 @@ export default function DJMixPlayerDock() {
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-primary">
             <Radio size={12} aria-hidden="true" />
-            {isPlaying ? 'RIENG · Playing' : 'RIENG · Player ready'}
+            {isPlaying ? (mutedAutoplay ? 'RIENG · Playing muted' : 'RIENG · Playing') : 'RIENG · Starting'}
           </div>
           <p className="mt-1 truncate text-xs font-black uppercase text-white">{currentShow.title}</p>
         </div>
@@ -271,13 +326,28 @@ export default function DJMixPlayerDock() {
           {!playerReady && !playerError && !talkSlot && (
             <p className="mt-1 text-[9px] text-gray-500">Connecting to YouTube…</p>
           )}
+          {mutedAutoplay && !talkSlot && (
+            <p className="mt-1 text-[9px] text-amber-300">Autoplay started muted. Tap anywhere for sound.</p>
+          )}
         </div>
-        <Link href="/mixes" className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black uppercase tracking-wider text-primary hover:text-orange-200">
-          Mixes <ArrowUpRight size={12} aria-hidden="true" />
-        </Link>
+        <div className="flex shrink-0 items-center gap-3">
+          {mutedAutoplay && !talkSlot && (
+            <button
+              type="button"
+              onClick={enableSound}
+              className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-300 hover:text-amber-100"
+            >
+              <Volume2 size={12} aria-hidden="true" />
+              Sound
+            </button>
+          )}
+          <Link href="/mixes" className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-primary hover:text-orange-200">
+            Mixes <ArrowUpRight size={12} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
       <p className="border-t border-white/5 px-3 py-1.5 text-[9px] leading-4 text-gray-600">
-        Press Play once. The player follows the RIENG schedule while this site stays open.
+        Mixes start automatically. If your browser blocks sound, they start muted until your first tap or click. The player follows the RIENG schedule while this site stays open.
       </p>
     </aside>
   )
