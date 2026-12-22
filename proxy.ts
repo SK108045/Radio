@@ -73,6 +73,7 @@ function protectSales(request: NextRequest) {
   if (
     path === '/sales/login' ||
     path === '/sales/artist-manager' ||
+    path.startsWith('/sales/artist-manager/') ||
     path.startsWith('/sales/sign-up/')
   ) {
     return NextResponse.next()
