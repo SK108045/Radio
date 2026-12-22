@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import Image from 'next/image'
-import { getCurrentShow } from '@/lib/getCurrentShow'
+import { getCurrentShow, getNairobiClock } from '@/lib/getCurrentShow'
 import { SHOW_SCHEDULE } from '@/lib/showSchedule'
 
 const upcomingSportsShow = {
@@ -35,16 +35,17 @@ function PremiumWeekendAccordion() {
   const [activeSun, setActiveSun] = useState<number | null>(0)
 
   const [mounted, setMounted] = useState(false)
-  const [currentHour, setCurrentHour] = useState(new Date().getHours())
-  const [currentMinute, setCurrentMinute] = useState(new Date().getMinutes())
+  const [currentHour, setCurrentHour] = useState(getNairobiClock().hour)
+  const [currentMinute, setCurrentMinute] = useState(getNairobiClock().minute)
   const [currentDay, setCurrentDay] = useState(new Date().getDay())
 
   useEffect(() => {
     setMounted(true)
     const interval = setInterval(() => {
       const now = new Date()
-      setCurrentHour(now.getHours())
-      setCurrentMinute(now.getMinutes())
+      const nairobiTime = getNairobiClock(now)
+      setCurrentHour(nairobiTime.hour)
+      setCurrentMinute(nairobiTime.minute)
       setCurrentDay(now.getDay())
     }, 60000)
     return () => clearInterval(interval)
