@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { radioBackendFetch } from '@/lib/radio-backend'
 
 export async function POST(req: NextRequest) {
   try {
@@ -8,21 +9,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY
-    if (!paystackSecret) {
-      return NextResponse.json({ error: 'Paystack secret key is missing' }, { status: 500 })
-    }
-
     const host = req.headers.get('host') || 'localhost:3000'
     const protocol = host.includes('localhost') ? 'http' : 'https'
     const defaultCallback = `${protocol}://${host}/other-artists?payment=success&trackId=${encodeURIComponent(songId || '')}`
 
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+    const response = await radioBackendFetch('/paystack/initialize', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${paystackSecret}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email,
         // Paystack expects amount in kobo/pesewas (KES = amount * 100)
