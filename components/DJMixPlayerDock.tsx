@@ -94,6 +94,7 @@ export default function DJMixPlayerDock() {
 
   useEffect(() => {
     if (excludedRoute) {
+      hasStartedRef.current = false
       setPlayerReady(false)
       setPlayerError(false)
       setIsPlaying(false)
@@ -127,7 +128,11 @@ export default function DJMixPlayerDock() {
           events: {
             onReady: (event: YouTubeEvent) => {
               if (disposed) return
-              event.target.getIframe().setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+              const iframe = event.target.getIframe()
+              iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+              iframe.style.width = '100%'
+              iframe.style.height = '100%'
+              iframe.style.display = 'block'
               setPlayerReady(true)
               setPlayerError(false)
 
