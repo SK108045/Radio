@@ -40,19 +40,25 @@ export function radioBackendSupabaseConfig() {
 }
 
 export async function paystackFetch(path: string, init: RequestInit = {}) {
+  // Prefer the existing server-side Vercel secret when present. The Worker
+  // remains a fallback for deployments that keep Paystack credentials there.
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (secret) {
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `Bearer ${secret}`);
+    return fetch(new URL(path, 'https://api.paystack.co'), {
+      ...init,
+      headers,
+      cache: 'no-store',
+    });
+  }
+
   if (hasRadioBackend()) {
     const workerPath = path === '/transaction/initialize'
       ? '/paystack/initialize'
       : path.replace(/^\/transaction\/verify\//, '/paystack/verify/');
     return radioBackendFetch(workerPath, init);
   }
-  const secret = process.env.PAYSTACK_SECRET_KEY;
-  if (!secret) throw new Error('Paystack is not configured. Add its secret to the Cloudflare Worker or the server environment.');
-  const headers = new Headers(init.headers);
-  headers.set('authorization', `Bearer ${secret}`);
-  return fetch(new URL(path, 'https://api.paystack.co'), {
-    ...init,
-    headers,
-    cache: 'no-store',
-  });
+
+  throw new Error('Paystack is not configured. Set PAYSTACK_SECRET_KEY on the server or configure it in the Cloudflare Worker.');
 }
