@@ -152,12 +152,13 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
                 <div><p className="text-xs uppercase tracking-wider text-white/35">Payment reference</p><p className="mt-1 break-all font-mono text-xs">{reference}</p></div>
               </div>
 
-              {qrError ? (
+              {qrError && (
                 <div className="mt-6 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm text-amber-200">
-                  Payment is confirmed, but the QR files could not be saved: {qrError}
-                  <span className="mt-2 block text-xs text-amber-100/60">Keep this page open and contact the event organiser if the issue continues.</span>
+                  {qrError}
+                  <span className="mt-2 block text-xs text-amber-100/60">These QR codes can still be scanned at the gate, but the Cloudflare copy needs to be restored.</span>
                 </div>
-              ) : (
+              )}
+              {tickets.length > 0 && (
                 <div className="mt-7 grid gap-4 sm:grid-cols-2">
                   {tickets.map(ticket => (
                     <div key={ticket.id} className="rounded-2xl bg-white p-5 text-center text-black">
