@@ -5,7 +5,7 @@ import { useActionState } from 'react';
 import { CalendarDays, ExternalLink, LogOut, Plus, Radio, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { createEventAction, setEventStatusAction, type EventAdminActionState } from './actions';
+import { createEventAction, setEventStatusAction, updateEventDetailsAction, type EventAdminActionState } from './actions';
 import EventTicketScanner from './scanner';
 
 type EventRecord = {
@@ -41,6 +41,11 @@ type Props = {
 function dateLabel(value: string | null) {
   if (!value) return 'Date not set';
   return new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi' }).format(new Date(value));
+}
+
+function dateInputValue(value: string | null) {
+  if (!value) return '';
+  return new Date(new Date(value).getTime() + 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
 export function EventTicketDashboard({ events, orders, ticketStats, paidRevenue }: Props) {
@@ -118,6 +123,24 @@ export function EventTicketDashboard({ events, orders, ticketStats, paidRevenue 
                       {event.status !== 'cancelled' && event.status !== 'archived' && <form action={setEventStatusAction.bind(null, event.id, 'cancelled')}><Button type="submit" size="sm" variant="outline" className="border-red-500/30 text-red-300">Cancel</Button></form>}
                     </div>
                   </div>
+                  <details className="mt-4 rounded-lg border border-white/10 bg-black/25 p-3">
+                    <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-white/55">Edit event details</summary>
+                    <form action={updateEventDetailsAction.bind(null, event.id)} className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-white/45">Title
+                        <input name="title" defaultValue={event.title} required maxLength={140} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-black px-3 text-sm text-white" />
+                      </label>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-white/45">Date / time (Nairobi)
+                        <input name="startsAt" type="datetime-local" defaultValue={dateInputValue(event.starts_at)} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-black px-3 text-sm text-white" />
+                      </label>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-white/45 sm:col-span-2">Venue
+                        <input name="venue" defaultValue={event.venue} maxLength={200} className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-black px-3 text-sm text-white" />
+                      </label>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-white/45 sm:col-span-2">Description
+                        <textarea name="description" defaultValue={event.description} rows={3} maxLength={5000} className="mt-1 w-full rounded-lg border border-white/10 bg-black p-3 text-sm text-white" />
+                      </label>
+                      <div className="sm:col-span-2"><Button type="submit" size="sm" variant="outline" className="border-white/15 text-white">Save event changes</Button></div>
+                    </form>
+                  </details>
                 </div>
               ))}</div>}
           </section>
