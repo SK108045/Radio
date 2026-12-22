@@ -78,7 +78,7 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 
 export default function DJMixPlayerDock() {
   const pathname = usePathname()
-  const excludedRoute = pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test'
+  const excludedRoute = pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test' || pathname === '/account-suspended'
   const { currentShow, currentMix, isManualSelection, isPlaying, setIsPlaying, registerPauseHandler } = useRadio()
   const playerRef = useRef<YouTubePlayer | null>(null)
   const hasStartedRef = useRef(false)
