@@ -26,7 +26,7 @@ export default function EventTicketScanner() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
-  const lastScannedRef = useRef('');
+  const lastScannedRef = useRef({ id: '', at: 0 });
   const [staffName, setStaffName] = useState('');
   const [manualCode, setManualCode] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
@@ -48,7 +48,7 @@ export default function EventTicketScanner() {
     setPending(true);
     setError('');
     setResult(null);
-    lastScannedRef.current = ticketId;
+    lastScannedRef.current = { id: ticketId, at: Date.now() };
 
     try {
       const response = await fetch('/api/events/redeem', {
@@ -97,7 +97,10 @@ export default function EventTicketScanner() {
           try {
             const codes = await detector.detect(video);
             const rawValue = codes.find(code => code.rawValue)?.rawValue;
-            if (rawValue && rawValue !== lastScannedRef.current) {
+            const id = rawValue ? ticketIdFromQr(rawValue) : '';
+            const last = lastScannedRef.current;
+            const recentlyScanned = id && id === last.id && Date.now() - last.at < 2500;
+            if (rawValue && !recentlyScanned) {
               await validateTicket(rawValue);
             }
           } catch {
