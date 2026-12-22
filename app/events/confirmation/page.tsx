@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { adminDb } from '@/lib/supabase-admin';
-import { storeEventTicketQr } from '@/lib/event-tickets';
+import { makeEventTicketQrSvg, storeEventTicketQr } from '@/lib/event-tickets';
 import { CheckCircle2, CircleAlert, LoaderCircle, Ticket } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -112,7 +113,14 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
             qrUrl: await storeEventTicketQr(ticket.ticket_id),
           })));
         } catch (error) {
-          qrError = error instanceof Error ? error.message : 'QR tickets could not be saved to Cloudflare.';
+          qrError = error instanceof Error
+            ? `Temporary QR display only — Cloudflare storage is not ready: ${error.message}`
+            : 'Temporary QR display only — Cloudflare storage is not ready.';
+          tickets = rows.map(ticket => ({
+            id: ticket.ticket_id,
+            number: ticket.ticket_number,
+            qrUrl: `data:image/svg+xml;base64,${Buffer.from(makeEventTicketQrSvg(ticket.ticket_id)).toString('base64')}`,
+          }));
         }
       }
     } catch (error) {
