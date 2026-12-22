@@ -1,0 +1,320 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import Image from '@/components/FallbackImage'
+import { Pause, Play, Radio, ChevronDown, ChevronUp, Headphones } from 'lucide-react'
+import { useRadio } from '@/context/RadioContext'
+import { SHOW_SCHEDULE } from '@/lib/showSchedule'
+import { hasCatfishAd } from '@/lib/catfish'
+
+type MixcloudEvent = {
+  on: (handler: () => void) => void
+  off: (handler: () => void) => void
+}
+
+type MixcloudWidget = {
+  ready: Promise<void>
+  play: () => Promise<unknown>
+  pause: () => Promise<unknown>
+  seek: (seconds: number) => Promise<boolean>
+  getIsPaused: () => Promise<boolean>
+  events: {
+    play: MixcloudEvent
+    pause: MixcloudEvent
+    ended: MixcloudEvent
+    error: MixcloudEvent
+  }
+}
+
+type MixcloudApi = {
+  PlayerWidget: (iframe: HTMLIFrameElement) => MixcloudWidget
+}
+
+declare global {
+  interface Window {
+    Mixcloud?: MixcloudApi
+  }
+}
+
+let mixcloudApiPromise: Promise<MixcloudApi> | null = null
+
+function loadMixcloudApi(): Promise<MixcloudApi> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Mixcloud player is only available in the browser.'))
+  }
+  if (window.Mixcloud?.PlayerWidget) return Promise.resolve(window.Mixcloud)
+
+  if (!mixcloudApiPromise) {
+    mixcloudApiPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src="https://widget.mixcloud.com/media/js/widgetApi.js"]',
+      )
+
+      const handleLoad = () => {
+        if (window.Mixcloud?.PlayerWidget) resolve(window.Mixcloud)
+        else {
+          mixcloudApiPromise = null
+          reject(new Error('Mixcloud player API did not initialise.'))
+        }
+      }
+
+      if (existing) {
+        existing.addEventListener('load', handleLoad, { once: true })
+        if (window.Mixcloud?.PlayerWidget) resolve(window.Mixcloud)
+        return
+      }
+
+      const script = document.createElement('script')
+      script.src = 'https://widget.mixcloud.com/media/js/widgetApi.js'
+      script.async = true
+      script.addEventListener('load', handleLoad, { once: true })
+      script.addEventListener('error', () => {
+        mixcloudApiPromise = null
+        reject(new Error('Could not load the Mixcloud player API.'))
+      }, { once: true })
+      document.head.appendChild(script)
+    })
+  }
+
+  return mixcloudApiPromise
+}
+
+function getAudioWidgetUrl(path: string) {
+  const query = new URLSearchParams({
+    hide_cover: '1',
+    mini: '1',
+    feed: path,
+    light: '0',
+  })
+  return `https://www.mixcloud.com/widget/iframe/?${query.toString()}`
+}
+
+export default function FloatingRadioBar() {
+  const pathname = usePathname()
+  const {
+    isPlaying,
+    setIsPlaying,
+    currentShow,
+    currentMix,
+    isManualSelection,
+    registerPauseHandler,
+  } = useRadio()
+
+  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [playerReady, setPlayerReady] = useState(false)
+  const [playerError, setPlayerError] = useState(false)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const widgetRef = useRef<MixcloudWidget | null>(null)
+  const currentMixRef = useRef(currentMix)
+
+  const excludedRoute =
+    pathname === '/bob' ||
+    pathname === '/domain-payment' ||
+    pathname === '/payment-test'
+
+  useEffect(() => {
+    currentMixRef.current = currentMix
+  }, [currentMix])
+
+  useEffect(() => {
+    if (excludedRoute || !currentMix?.mixcloudPath) {
+      setPlayerReady(false)
+      setPlayerError(false)
+      setIsPlaying(false)
+      registerPauseHandler(null)
+      return
+    }
+
+    let disposed = false
+    let activeWidget: MixcloudWidget | null = null
+    let detachEvents: (() => void) | null = null
+    const activePath = currentMix.mixcloudPath
+
+    setPlayerReady(false)
+    setPlayerError(false)
+    setIsPlaying(false)
+
+    loadMixcloudApi()
+      .then((api) => {
+        if (disposed || !iframeRef.current) return
+
+        const widget = api.PlayerWidget(iframeRef.current)
+        activeWidget = widget
+
+        const onPlay = () => {
+          if (!disposed) setIsPlaying(true)
+        }
+        const onPause = () => {
+          if (!disposed) setIsPlaying(false)
+        }
+        const onEnded = () => {
+          if (disposed || currentMixRef.current?.mixcloudPath !== activePath) return
+          void widget.seek(0).then(() => widget.play()).catch(() => setIsPlaying(false))
+        }
+        const onError = () => {
+          if (!disposed) {
+            setPlayerError(true)
+            setIsPlaying(false)
+          }
+        }
+
+        void widget.ready.then(async () => {
+          if (disposed) return
+
+          widget.events.play.on(onPlay)
+          widget.events.pause.on(onPause)
+          widget.events.ended.on(onEnded)
+          widget.events.error.on(onError)
+          detachEvents = () => {
+            widget.events.play.off(onPlay)
+            widget.events.pause.off(onPause)
+            widget.events.ended.off(onEnded)
+            widget.events.error.off(onError)
+          }
+
+          widgetRef.current = widget
+          setPlayerReady(true)
+          registerPauseHandler(() => {
+            void widget.pause().catch(() => setIsPlaying(false))
+          })
+
+          const paused = await widget.getIsPaused().catch(() => true)
+          if (!disposed) setIsPlaying(!paused)
+
+          // Try autoplay where the visitor's browser allows it. The visible Play button remains available.
+          await widget.play().catch(() => undefined)
+        }).catch(() => {
+          if (!disposed) setPlayerError(true)
+        })
+      })
+      .catch(() => {
+        if (!disposed) setPlayerError(true)
+      })
+
+    return () => {
+      disposed = true
+      detachEvents?.()
+      registerPauseHandler(null)
+      if (activeWidget) void activeWidget.pause().catch(() => undefined)
+      if (widgetRef.current === activeWidget) widgetRef.current = null
+    }
+  }, [currentMix?.mixcloudPath, excludedRoute, registerPauseHandler, setIsPlaying])
+
+  const togglePlayback = () => {
+    const widget = widgetRef.current
+    if (!widget) return
+
+    // Called directly from the listener's Play/Pause click.
+    if (isPlaying) {
+      void widget.pause().catch(() => setIsPlaying(false))
+    } else {
+      void widget.play().catch(() => setIsPlaying(false))
+    }
+  }
+
+  if (excludedRoute) return null
+
+  const scheduledShow = SHOW_SCHEDULE.find((show) => show.title === currentShow.title)
+  const hasMix = Boolean(currentMix?.mixcloudPath)
+
+  return (
+    <aside
+      className={
+        'fixed right-5 z-50 pointer-events-auto overflow-hidden rounded-2xl border border-white/10 bg-[#080808]/[0.97] shadow-[0_15px_40px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all ' +
+        (hasCatfishAd(pathname) ? 'bottom-28 sm:bottom-32 ' : 'bottom-5 ') +
+        (isCollapsed ? 'w-[min(94vw,360px)]' : 'w-[min(96vw,460px)]')
+      }
+    >
+      <div className="h-0.5 w-full bg-gradient-to-r from-primary via-orange-500 to-red-500" />
+
+      <div className="flex items-center gap-3 px-3 py-3">
+        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/10">
+          <Image
+            src={currentShow.image || '/Rieng_Radio.jpg'}
+            alt={currentShow.title}
+            fill
+            className="object-cover"
+          />
+          {isPlaying && <div className="absolute inset-0 bg-primary/20 animate-pulse" />}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="mb-0.5 flex items-center gap-1.5">
+            <Radio size={11} aria-hidden="true" className="text-primary" />
+            <span className="text-[9px] font-black uppercase tracking-[0.18em] text-primary">
+              {isPlaying ? 'RIENG · Playing' : 'RIENG · Audio player'}
+            </span>
+          </div>
+          <p className="truncate text-xs font-black uppercase tracking-tight text-white">{currentShow.title}</p>
+          <p className="truncate text-[10px] font-semibold text-gray-400">
+            {hasMix ? currentMix?.title : 'Politriks & Newsment · Talk / current affairs'}
+          </p>
+          {!isCollapsed && (
+            <p className="mt-0.5 truncate text-[9px] text-gray-500">
+              {hasMix
+                ? `${currentMix?.dj ?? 'RIENG'} · ${scheduledShow?.schedule ?? 'Selected mix'} · ${isManualSelection ? 'Manual pick' : 'Schedule'}`
+                : 'Music is paused for this programme.'}
+            </p>
+          )}
+        </div>
+
+        {hasMix && (
+          <button
+            type="button"
+            onClick={togglePlayback}
+            disabled={!playerReady}
+            className={
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-wait disabled:opacity-50 ' +
+              (isPlaying ? 'bg-primary text-white' : 'bg-white text-black hover:bg-primary hover:text-white')
+            }
+            title={isPlaying ? 'Pause audio' : 'Play audio'}
+            aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
+          >
+            {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsCollapsed((value) => !value)}
+          className="flex h-8 w-7 shrink-0 items-center justify-center text-white/50 transition-colors hover:text-white"
+          title={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
+          aria-label={isCollapsed ? 'Expand RIENG player' : 'Minimise RIENG player'}
+        >
+          {isCollapsed ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+        </button>
+      </div>
+
+      {hasMix && (
+        <div className="border-t border-white/10 bg-black/40 px-3 py-2">
+          <iframe
+            key={currentMix?.mixcloudPath}
+            ref={iframeRef}
+            title={`Audio-only Mixcloud player: ${currentMix?.title ?? 'RIENG mix'}`}
+            src={getAudioWidgetUrl(currentMix!.mixcloudPath!)}
+            width="100%"
+            height="60"
+            frameBorder="0"
+            allow="autoplay"
+            loading="eager"
+            className="block w-full border-0"
+          />
+          {playerError && (
+            <a
+              href={currentMix?.mixcloudUrl ?? 'https://www.mixcloud.com/'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-amber-300 underline"
+            >
+              <Headphones size={11} /> Open this audio mix on Mixcloud
+            </a>
+          )}
+          {!playerReady && !playerError && (
+            <p className="mt-1 text-[9px] text-gray-500">Connecting to audio…</p>
+          )}
+        </div>
+      )}
+    </aside>
+  )
+}

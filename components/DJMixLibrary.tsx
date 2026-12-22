@@ -1,17 +1,16 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import Image from 'next/image'
-import { Disc3, Play, Radio, Youtube } from 'lucide-react'
+import { Disc3, ExternalLink, Headphones, Play, Radio } from 'lucide-react'
 import { useRadio } from '@/context/RadioContext'
 import { DJ_MIXES } from '@/lib/djMixes'
 import { SHOW_SCHEDULE } from '@/lib/showSchedule'
 
 export default function DJMixLibrary() {
-  const { currentShow, currentMix, isManualSelection, selectMix } = useRadio()
+  const { currentShow, currentMix, isManualSelection, isPlaying, selectMix } = useRadio()
   const [activeCategory, setActiveCategory] = useState('All')
 
-  const playableMixes = useMemo(() => DJ_MIXES.filter((mix) => mix.youtubeId), [])
+  const playableMixes = useMemo(() => DJ_MIXES.filter((mix) => mix.mixcloudPath), [])
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(playableMixes.map((mix) => mix.category)))],
     [playableMixes],
@@ -35,7 +34,7 @@ export default function DJMixLibrary() {
             <span className="block text-primary">At the right time.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-sm leading-7 text-gray-400 sm:text-base">
-            One hand-picked YouTube DJ mix for each music programme in the RIENG daily schedule. Select a mix below or let the EAT schedule choose what is on air.
+            Hand-picked audio-only DJ mixes for every music programme. Select a mix below or let the Nairobi-time schedule choose what is on air.
           </p>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -43,15 +42,17 @@ export default function DJMixLibrary() {
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-primary">Scheduled now · Nairobi time</p>
               <p className="mt-2 text-lg font-black uppercase text-white">{currentShow.title}</p>
               <p className="mt-1 text-xs text-gray-400">
-                {currentMix?.youtubeId ? currentMix.title : 'Talk / news programme — no DJ mix assigned'}
+                {currentMix?.mixcloudPath ? currentMix.title : 'Talk / news programme — no DJ mix assigned'}
               </p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-500">Player status</p>
               <p className="mt-2 text-lg font-black uppercase text-white">
-                {currentMix?.youtubeId ? (isManualSelection ? 'Manual selection' : 'Following schedule') : 'Music paused for talk'}
+                {currentMix?.mixcloudPath
+                  ? (isPlaying ? 'Audio playing' : isManualSelection ? 'Manual selection' : 'Following schedule')
+                  : 'Music paused for talk'}
               </p>
-              <p className="mt-1 text-xs text-gray-400">The YouTube player stays docked on the site as you move between pages.</p>
+              <p className="mt-1 text-xs text-gray-400">Audio plays in the compact RIENG player docked on the site.</p>
             </div>
           </div>
         </div>
@@ -60,7 +61,7 @@ export default function DJMixLibrary() {
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Curated rotation</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Curated audio rotation</p>
             <h2 className="mt-2 text-2xl font-black uppercase text-white sm:text-3xl">Choose a category</h2>
           </div>
           <span className="text-xs font-semibold text-gray-500">{visibleMixes.length} mixes available</span>
@@ -92,17 +93,17 @@ export default function DJMixLibrary() {
             const selected = currentMix?.id === mix.id
 
             return (
-              <article key={mix.id} className={'overflow-hidden rounded-2xl border bg-[#101010] transition-colors ' + (selected ? 'border-primary/60' : 'border-white/10 hover:border-white/25')}>
-                <div className="relative aspect-video bg-black">
-                  <Image
-                    src={'https://i.ytimg.com/vi/' + mix.youtubeId + '/hqdefault.jpg'}
-                    alt={'YouTube thumbnail for ' + mix.title}
-                    fill
-                    unoptimized
-                    sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                    className="object-cover"
-                  />
-                  <span className="absolute left-3 top-3 rounded-full border border-black/20 bg-black/75 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-primary">
+              <article
+                key={mix.id}
+                className={
+                  'overflow-hidden rounded-2xl border bg-[#101010] transition-colors ' +
+                  (selected ? 'border-primary/60' : 'border-white/10 hover:border-white/25')
+                }
+              >
+                <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-[#23160f] via-[#111] to-[#171717]">
+                  <div className="absolute -left-8 -top-10 h-36 w-36 rounded-full bg-primary/10 blur-3xl" />
+                  <Disc3 size={64} strokeWidth={1.2} className="relative text-primary/70" aria-hidden="true" />
+                  <span className="absolute left-3 top-3 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-primary">
                     {mix.category}
                   </span>
                   {scheduledNow && (
@@ -110,6 +111,9 @@ export default function DJMixLibrary() {
                       On schedule now
                     </span>
                   )}
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-gray-300">
+                    <Headphones size={11} /> Audio only
+                  </span>
                 </div>
 
                 <div className="p-5">
@@ -119,7 +123,7 @@ export default function DJMixLibrary() {
                   <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
                     <div className="min-w-0">
                       <p className="truncate text-[10px] font-bold uppercase text-gray-300">{mix.showTitle}</p>
-                      <p className="mt-1 truncate text-[9px] text-gray-500">{show?.schedule ?? mix.duration}</p>
+                      <p className="mt-1 truncate text-[9px] text-gray-500">{show?.schedule ?? mix.duration} · {mix.duration}</p>
                     </div>
                     <button
                       type="button"
@@ -127,12 +131,17 @@ export default function DJMixLibrary() {
                       className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[10px] font-black uppercase tracking-wider text-white transition-colors hover:bg-orange-600"
                     >
                       {selected ? <Radio size={13} aria-hidden="true" /> : <Play size={13} fill="currentColor" aria-hidden="true" />}
-                      {selected ? 'Selected' : 'Play mix'}
+                      {selected ? 'Selected' : 'Select mix'}
                     </button>
                   </div>
-                  <a href={mix.youtubeUrl ?? '#'} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 transition-colors hover:text-white">
-                    <Youtube size={13} aria-hidden="true" />
-                    Original YouTube upload
+                  <a
+                    href={mix.mixcloudUrl ?? '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-gray-500 transition-colors hover:text-white"
+                  >
+                    <ExternalLink size={12} aria-hidden="true" />
+                    Original audio upload
                   </a>
                 </div>
               </article>
@@ -141,7 +150,7 @@ export default function DJMixLibrary() {
         </div>
 
         <div className="mt-10 rounded-xl border border-white/10 bg-white/[0.025] p-5 text-xs leading-6 text-gray-500">
-          Playback uses the original YouTube embed. Some videos may be blocked in certain regions, removed by their uploader, or have embedding disabled. Press Play in the docked player once to start; browser autoplay restrictions mean the site cannot guarantee sound before a user gesture.
+          The site uses Mixcloud's official, audio-only embedded player. Press Play in the RIENG dock if your browser blocks automatic audio playback. No YouTube video is loaded.
         </div>
       </section>
     </main>
