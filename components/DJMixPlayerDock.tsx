@@ -81,7 +81,6 @@ export default function DJMixPlayerDock() {
   const excludedRoute = pathname === '/bob' || pathname === '/domain-payment' || pathname === '/payment-test'
   const { currentShow, currentMix, isManualSelection, isPlaying, setIsPlaying } = useRadio()
   const playerRef = useRef<YouTubePlayer | null>(null)
-  const playerReadyRef = useRef(false)
   const hasStartedRef = useRef(false)
   const pauseForScheduleRef = useRef(false)
   const lastMixIdRef = useRef<string | null>(null)
@@ -95,11 +94,16 @@ export default function DJMixPlayerDock() {
 
   useEffect(() => {
     if (excludedRoute) {
+      setPlayerReady(false)
+      setPlayerError(false)
       setIsPlaying(false)
       return
     }
 
     let disposed = false
+    setPlayerReady(false)
+    setPlayerError(false)
+    lastMixIdRef.current = null
 
     loadYouTubeApi()
       .then((api) => {
@@ -109,8 +113,8 @@ export default function DJMixPlayerDock() {
         const initialVideoId = currentMixRef.current?.youtubeId ?? firstPlayableMix?.youtubeId
 
         playerRef.current = new api.Player('rieng-youtube-player', {
-          width: '100%',
-          height: '203',
+          width: '480',
+          height: '270',
           videoId: initialVideoId ?? undefined,
           playerVars: {
             autoplay: 0,
@@ -124,7 +128,6 @@ export default function DJMixPlayerDock() {
             onReady: (event: YouTubeEvent) => {
               if (disposed) return
               event.target.getIframe().setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
-              playerReadyRef.current = true
               setPlayerReady(true)
               setPlayerError(false)
 
@@ -155,7 +158,7 @@ export default function DJMixPlayerDock() {
               } else if (event.data === api.PlayerState.ENDED) {
                 const activeMix = currentMixRef.current
                 if (hasStartedRef.current && activeMix?.youtubeId) {
-                  // Keep the selected DJ mix in rotation until its scheduled slot changes.
+                  // Keep the scheduled selection playing until the programme changes.
                   event.target.seekTo(0, true)
                   event.target.playVideo()
                 } else {
@@ -167,15 +170,16 @@ export default function DJMixPlayerDock() {
         })
       })
       .catch(() => {
-        if (!disposed) setPlayerReady(false)
+        if (!disposed) {
+          setPlayerReady(false)
+          setPlayerError(true)
+        }
       })
 
     return () => {
       disposed = true
-      playerReadyRef.current = false
       playerRef.current?.destroy()
       playerRef.current = null
-      setIsPlaying(false)
     }
   }, [excludedRoute, setIsPlaying])
 
@@ -188,15 +192,13 @@ export default function DJMixPlayerDock() {
     if (!mix?.youtubeId) {
       lastMixIdRef.current = mix?.id ?? null
       if (player.getPlayerState() === 1) {
+        // Preserve the user's previous Play action so music can resume in the next slot.
         pauseForScheduleRef.current = true
         player.pauseVideo()
-        window.setTimeout(() => {
-          pauseForScheduleRef.current = false
-        }, 700)
       } else {
         player.stopVideo()
+        setIsPlaying(false)
       }
-      setIsPlaying(false)
       return
     }
 
@@ -214,7 +216,7 @@ export default function DJMixPlayerDock() {
   if (excludedRoute) return null
 
   return (
-    <aside className="fixed bottom-3 right-3 z-[70] w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-white/15 bg-[#080808]/[0.98] shadow-[0_18px_60px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:bottom-5 sm:right-5">
+    <aside className="fixed bottom-3 right-3 z-[70] w-[min(96vw,480px)] overflow-hidden rounded-2xl border border-white/15 bg-[#080808]/[0.98] shadow-[0_18px_60px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:bottom-5 sm:right-5">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-primary">
@@ -228,36 +230,28 @@ export default function DJMixPlayerDock() {
         </span>
       </div>
 
-      <div className="relative h-[203px] min-h-[203px] w-full bg-black">
-        <div id="rieng-youtube-player" className="h-full min-h-[203px] w-full" />
-        {talkSlot && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#101010] px-6 text-center">
-            <Radio size={22} className="mb-3 text-primary" aria-hidden="true" />
-            <p className="text-sm font-black uppercase text-white">Politriks & Newsment</p>
-            <p className="mt-2 max-w-xs text-xs leading-5 text-gray-400">Talk and current affairs are scheduled here. Music pauses so the programme category stays correct.</p>
-          </div>
-        )}
-        {playerError && !talkSlot && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#101010] px-6 text-center">
-            <Radio size={22} className="mb-3 text-primary" aria-hidden="true" />
-            <p className="text-sm font-black uppercase text-white">This mix cannot be embedded</p>
-            <p className="mt-2 max-w-xs text-xs leading-5 text-gray-400">The uploader may have disabled embedding, or YouTube may restrict this video in your region.</p>
-            <Link href={currentMix?.youtubeUrl ?? '/mixes'} target={currentMix?.youtubeUrl ? '_blank' : undefined} rel="noopener noreferrer" className="mt-3 text-xs font-black uppercase tracking-wider text-primary hover:text-orange-200">Open on YouTube</Link>
-          </div>
-        )}
-        {!playerReady && !playerError && !talkSlot && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/70 text-xs font-bold text-gray-300">
-            Connecting to YouTube…
-          </div>
-        )}
+      <div className="h-[270px] w-full bg-black">
+        <div id="rieng-youtube-player" className="h-full w-full" />
       </div>
 
       <div className="flex items-center justify-between gap-3 px-3 py-2.5">
         <div className="min-w-0">
-          <p className="truncate text-[10px] font-bold text-white">{currentMix?.youtubeId ? currentMix.title : 'No DJ mix in this slot'}</p>
-          <p className="mt-0.5 truncate text-[9px] text-gray-500">
-            {currentMix?.youtubeId ? currentMix.dj + (scheduledShow ? ' · ' + scheduledShow.schedule : '') : 'Next music programme follows the EAT schedule'}
+          <p className="truncate text-[10px] font-bold text-white">
+            {talkSlot ? 'Politriks & Newsment · Talk / current affairs' : currentMix.title}
           </p>
+          <p className="mt-0.5 truncate text-[9px] text-gray-500">
+            {talkSlot
+              ? 'Music is paused for this programme.'
+              : currentMix.dj + (scheduledShow ? ' · ' + scheduledShow.schedule : '')}
+          </p>
+          {playerError && !talkSlot && (
+            <p className="mt-1 text-[9px] text-amber-300">
+              YouTube could not play this upload here. <a href={currentMix.youtubeUrl ?? '/mixes'} target="_blank" rel="noopener noreferrer" className="underline">Open on YouTube</a>
+            </p>
+          )}
+          {!playerReady && !playerError && !talkSlot && (
+            <p className="mt-1 text-[9px] text-gray-500">Connecting to YouTube…</p>
+          )}
         </div>
         <Link href="/mixes" className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black uppercase tracking-wider text-primary hover:text-orange-200">
           Mixes <ArrowUpRight size={12} aria-hidden="true" />
