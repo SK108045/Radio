@@ -81,13 +81,13 @@ export async function updateEventDetailsAction(eventId: string, form: FormData) 
   if (!await hasSalesManagerSession()) throw new Error('Staff sign-in required.');
   if (!/^[0-9a-f-]{36}$/i.test(eventId)) throw new Error('Invalid event.');
 
-  const title = formValue(form, 'title').replace(/\\s+/g, ' ');
+  const title = formValue(form, 'title').replace(/\s+/g, ' ');
   const description = formValue(form, 'description');
   const venue = formValue(form, 'venue');
   const dateInput = formValue(form, 'startsAt');
   const slug = title.toLowerCase()
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 120);
