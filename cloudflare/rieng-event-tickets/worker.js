@@ -71,7 +71,19 @@ export default {
     const file = url.pathname.split("/")[2] || "";
     const id = file.endsWith(".svg") ? file.slice(0, -4).toLowerCase() : "";
 
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "RIENG backend" });
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({
+        ok: true,
+        service: "RIENG backend",
+        configured: {
+          radioBackendToken: Boolean(env.RADIO_BACKEND_TOKEN),
+          supabaseUrl: Boolean(env.SUPABASE_URL),
+          supabaseServiceRole: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+          paystackSecret: Boolean(env.PAYSTACK_SECRET_KEY),
+          qrStorage: Boolean(env.TICKET_QR)
+        }
+      });
+    }
 
     if (url.pathname.startsWith("/image/") && request.method === "GET" && UUID.test(id)) {
       const object = await env.TICKET_QR.get("tickets/" + id + ".svg");
