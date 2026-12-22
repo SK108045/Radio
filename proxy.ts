@@ -1,8 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-const SUSPENSION_PAGE = '/account-suspended'
-const STATIC_ASSET = /\.(?:avif|bmp|css|eot|gif|ico|jpe?g|js|json|map|mp3|mp4|ogg|pdf|png|svg|ttf|txt|webm|webmanifest|webp|woff2?)$/i
-
 const ANALYTICS_PREFIX = '/Analytics/web/'
 const PUBLIC_ANALYTICS_PATHS = new Set([
   '/Analytics/web/access.html',
@@ -92,26 +89,12 @@ function protectSales(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Keep the protected analytics portal and sales portal reachable while the
-  // public RIENG site is on its TrueHost suspension notice.
+  // Keep the protected analytics portal and sales portal behind their existing
+  // authentication checks. The public RIENG website is now open to visitors.
   if (pathname.startsWith(ANALYTICS_PREFIX)) return protectAnalytics(request)
   if (pathname === '/sales' || pathname.startsWith('/sales/')) return protectSales(request)
 
-  // Keep the suspension page, framework files and static assets available.
-  const normalizedPath = pathname.replace(/\/+$/, '') || '/'
-  if (
-    normalizedPath === SUSPENSION_PAGE ||
-    pathname.startsWith('/_next/') ||
-    pathname === '/favicon.ico' ||
-    STATIC_ASSET.test(pathname)
-  ) {
-    return NextResponse.next()
-  }
-
-  const destination = request.nextUrl.clone()
-  destination.pathname = SUSPENSION_PAGE
-  destination.search = ''
-  return NextResponse.redirect(destination)
+  return NextResponse.next()
 }
 
 export const config = {
