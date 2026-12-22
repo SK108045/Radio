@@ -108,7 +108,8 @@ export default function DJMixPlayerDock() {
 
   useEffect(() => {
     const handleUserGesture = () => {
-      if (mutedByPolicyRef.current) enableSound()
+      if (userInteractedRef.current || !playerRef.current || !currentMixRef.current?.youtubeId) return
+      enableSound()
     }
 
     // The first tap/click anywhere on the page unlocks audio after muted autoplay.
@@ -186,13 +187,8 @@ export default function DJMixPlayerDock() {
             },
             onAutoplayBlocked: (event: YouTubeEvent) => {
               if (disposed || mutedByPolicyRef.current) return
-
-              if (userInteractedRef.current) {
-                event.target.unMute()
-                event.target.setVolume(100)
-                event.target.playVideo()
-                return
-              }
+              // A visitor gesture may have already started sound-on playback successfully.
+              if (userInteractedRef.current && event.target.getPlayerState() === api.PlayerState.PLAYING) return
 
               // Browsers permit muted autoplay even when audible autoplay is blocked.
               mutedByPolicyRef.current = true
