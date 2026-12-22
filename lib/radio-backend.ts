@@ -40,7 +40,12 @@ export function radioBackendSupabaseConfig() {
 }
 
 export async function paystackFetch(path: string, init: RequestInit = {}) {
-  if (hasRadioBackend()) return radioBackendFetch(path, init);
+  if (hasRadioBackend()) {
+    const workerPath = path === '/transaction/initialize'
+      ? '/paystack/initialize'
+      : path.replace(/^\\/transaction\\/verify\\//, '/paystack/verify/');
+    return radioBackendFetch(workerPath, init);
+  }
   const secret = process.env.PAYSTACK_SECRET_KEY;
   if (!secret) throw new Error('Paystack is not configured. Add its secret to the Cloudflare Worker or the server environment.');
   const headers = new Headers(init.headers);
