@@ -11,6 +11,8 @@ type RadioContextValue = {
   isManualSelection: boolean
   isPlaying: boolean
   setIsPlaying: (playing: boolean) => void
+  pause: () => void
+  registerPauseHandler: (handler: (() => void) | null) => void
 }
 
 const RadioContext = createContext<RadioContextValue | null>(null)
@@ -30,6 +32,7 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
   const [isManualSelection, setIsManualSelection] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
   const previousSlot = useRef('')
+  const pauseHandlerRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const updateSchedule = () => {
@@ -55,6 +58,15 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
     setIsManualSelection(true)
   }, [])
 
+  const pause = useCallback(() => {
+    pauseHandlerRef.current?.()
+    setIsPlaying(false)
+  }, [])
+
+  const registerPauseHandler = useCallback((handler: (() => void) | null) => {
+    pauseHandlerRef.current = handler
+  }, [])
+
   const currentMix = DJ_MIXES.find((mix) => mix.id === selectedMixId) ?? null
 
   return (
@@ -66,6 +78,8 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
         isManualSelection,
         isPlaying,
         setIsPlaying,
+        pause,
+        registerPauseHandler,
       }}
     >
       {children}
