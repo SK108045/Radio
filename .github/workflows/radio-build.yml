@@ -3,6 +3,7 @@ name: Radio build
 on:
   push:
     branches:
+      - main
       - youtube-dj-mixes
   pull_request:
     branches:
