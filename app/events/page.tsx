@@ -108,9 +108,9 @@ export default async function EventsPage() {
                     <p className="flex items-start gap-3"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{eventDate(event.starts_at)}</p>
                     {event.venue && <p className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />{event.venue}</p>}
                   </div>
-                  <div className="mt-8 flex flex-wrap gap-3">
-                    <span className="rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold">1 ticket · KSh 600</span>
-                    <span className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-300">2 tickets · KSh 1,000</span>
+                  <div className="mt-8 rounded-xl border border-white/10 bg-black/40 p-4">
+                    <p className="text-sm font-semibold text-white">Ready to come through?</p>
+                    <p className="mt-1 text-xs leading-relaxed text-white/45">Choose one of the ticket buttons on the right. We’ll ask for your phone number before sending you to Paystack.</p>
                   </div>
                 </div>
                 <div className="border-t border-white/10 p-4 sm:p-6 lg:border-l lg:border-t-0">
