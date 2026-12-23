@@ -1,50 +1,33 @@
 # RIENG event ticketing deployment
 
-## What is already provisioned
+## Ticket categories
+
+| Category | Price | Description |
+| --- | ---: | --- |
+| Advance | KSh 700 | One entry ticket at the advance rate. |
+| Gate | KSh 1,300 | One entry ticket, purchased at the event gate only. |
+| VIP | KSh 2,500 | One VIP admission ticket. |
+| Table of 5 | KSh 10,000 | A table for five, with a platter included. |
+| Couple Tickets | KSh 1,000 | Two separate entry tickets for two guests. |
+| Group of 5 | KSh 3,000 | Five separate entry tickets for a group. |
+
+Gate tickets are not offered through online checkout. Online group and table purchases issue five separate QR admissions. The checkout API derives price and admission count from the selected server-side category, never from a client-submitted amount.
+
+## Infrastructure
 
 - Cloudflare Worker: `rieng-event-tickets`
 - R2 bucket: `rieng-event-tickets`
-- Worker routes: QR upload/read, Paystack initialization/verification, and a private Supabase REST proxy.
-- Supabase migration: `202612220001_event_ticketing.sql` applied to the Radio Supabase project.
+- Supabase event ticket tables and one-time gate redemption.
+- Radio backend URL: `https://rieng-event-tickets.johnwakaba146.workers.dev`
 
-The payment flow uses the existing Paystack initialize/verify API calls. It does not require a Paystack webhook.
+Set `RADIO_BACKEND_URL` and `RADIO_BACKEND_TOKEN` as server-side Vercel environment variables. Keep the Worker auth token, Supabase service role key and Paystack secret in server-side secret stores; do not use `NEXT_PUBLIC_` variables for secrets.
 
-## Cloudflare Worker secrets
+## Payment flow
 
-The Worker already has `RADIO_BACKEND_TOKEN` and `SUPABASE_URL` configured. Add the two rotated secrets below in Cloudflare Dashboard → Workers & Pages → `rieng-event-tickets` → Settings → Variables and Secrets:
-
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `PAYSTACK_SECRET_KEY`
-
-Use newly rotated credentials. The earlier tracked `.env` file contained live-looking credentials and has been removed from the current branch, but deleting a file does not remove it from Git history.
-
-The Worker is configured with an R2 binding named `TICKET_QR` pointing at the `rieng-event-tickets` bucket.
-
-## Radio application environment
-
-Set these as server-side variables in the Radio deployment:
-
-- `RADIO_BACKEND_URL=https://rieng-event-tickets.johnwakaba146.workers.dev`
-- `RADIO_BACKEND_TOKEN`: the same random token configured as the Cloudflare Worker secret.
-
-The browser still needs the public Supabase project URL and publishable key already used by the Radio frontend. Do not put the service-role key or Paystack secret in a `NEXT_PUBLIC_` variable.
-
-## Deploy
-
-1. Set the rotated Cloudflare secrets and the two server-side Radio variables above.
-2. Deploy the Radio Next.js app.
-3. Open `/sales/artist-manager/tickets`, create the event with its Nairobi venue/date/time, then publish it.
-4. Open `/events` in a private browser window and complete one low-value test purchase before announcing sales.
-5. Scan the issued QR once (must redeem) and again (must reject as already used).
-
-## Payment behaviour
-
-- One ticket costs KSh 600.
-- Two tickets cost KSh 1,000 and issue two separate ticket IDs/QR codes.
-- The confirmation page verifies the transaction directly with Paystack before issuing tickets.
-- Ticket issuance is idempotent in Postgres; closing/reloading the confirmation page does not create duplicate tickets.
+- The API derives the KES amount and ticket count from the server-side category config.
+- Paystack confirmation verifies the reference, currency and exact amount.
+- Advance and VIP each issue one QR; Couple issues two; Group of 5 and Table of 5 issue five individual QR admissions.
+- Ticket issuance is idempotent; refreshes do not generate duplicate tickets.
 - Gate redemption is atomic and one-time.
 
-## Security note
-
-The Supabase audit also reported the pre-existing `public.admin_owner_guard` table has RLS disabled. Review its intended access model and enable RLS with appropriate policies before treating the database security audit as clean. Do not enable RLS blindly without the policies required by the existing application.
+Before public promotion, complete a low-value test purchase for each price tier, confirm QR count, scan one ticket successfully, and confirm a second scan rejects an already redeemed ticket.

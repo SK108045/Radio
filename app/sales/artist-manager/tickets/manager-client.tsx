@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { CalendarDays, ExternalLink, LogOut, Plus, Radio, Ticket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { EVENT_GATE_TIER, EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
 import { Input } from '@/components/ui/input';
 import { createEventAction, setEventStatusAction, updateEventDetailsAction, type EventAdminActionState } from './actions';
 import EventTicketScanner from './scanner';
@@ -24,6 +25,7 @@ type OrderRecord = {
   buyer_name: string;
   buyer_phone: string;
   buyer_email: string;
+  ticket_type: string | null;
   ticket_count: number;
   amount_ksh: number;
   payment_status: string;
@@ -37,6 +39,15 @@ type Props = {
   ticketStats: { valid: number; redeemed: number; cancelled: number };
   paidRevenue: number;
 };
+
+const ONLINE_TIER_KEYS: EventTicketType[] = ['advance', 'couple', 'vip', 'group_of_5', 'table_of_5'];
+
+function ticketTierLabel(value: string | null, ticketCount: number) {
+  if (value && Object.prototype.hasOwnProperty.call(EVENT_TICKET_TIERS, value)) {
+    return EVENT_TICKET_TIERS[value as EventTicketType].label;
+  }
+  return `Legacy order · ${ticketCount} ${ticketCount === 1 ? 'ticket' : 'tickets'}`;
+}
 
 function dateLabel(value: string | null) {
   if (!value) return 'Date not set';
@@ -96,7 +107,24 @@ export function EventTicketDashboard({ events, orders, ticketStats, paidRevenue 
               </label>
               {state?.error && <p role="alert" className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-300">{state.error}</p>}
               {state?.success && <p role="status" className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-300">{state.success}</p>}
-              <Button type="submit" disabled={pending} className="h-11 w-full bg-red-600 text-white hover:bg-red-500">{pending ? 'Creating…' : 'Create draft event'}</Button>
+              <div className="mt-6 rounded-xl border border-white/10 bg-black/40 p-4">
+              <p className="font-bold text-white">Published ticket categories</p>
+              <div className="mt-3 space-y-3">
+                {ONLINE_TIER_KEYS.map(type => {
+                  const tier = EVENT_TICKET_TIERS[type];
+                  return <div key={type} className="border-b border-white/5 pb-3 last:border-0 last:pb-0">
+                    <div className="flex justify-between gap-3 text-sm"><span className="font-semibold text-white/80">{tier.label}</span><span className="shrink-0 font-black text-white">KSh {tier.amountKsh.toLocaleString('en-KE')}</span></div>
+                    <p className="mt-1 text-xs leading-relaxed text-white/40">{tier.description}</p>
+                  </div>;
+                })}
+                <div className="border-t border-white/10 pt-3">
+                  <div className="flex justify-between gap-3 text-sm"><span className="font-semibold text-amber-200">Gate (venue only)</span><span className="font-black text-white">KSh {EVENT_GATE_TIER.amountKsh.toLocaleString('en-KE')}</span></div>
+                  <p className="mt-1 text-xs text-white/40">{EVENT_GATE_TIER.description}</p>
+                </div>
+              </div>
+              <p className="mt-4 text-[11px] leading-relaxed text-white/35">Prices are enforced by the checkout API. Group and table purchases issue five separate QR admissions.</p>
+            </div>
+            <Button type="submit" disabled={pending} className="h-11 w-full bg-red-600 text-white hover:bg-red-500">{pending ? 'Creating…' : 'Create draft event'}</Button>
             </form>
             <div className="mt-6 rounded-xl border border-white/10 bg-black/40 p-4">
               <p className="font-bold text-white">Ticket prices are fixed</p>

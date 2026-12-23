@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, rateLimit } from '@/lib/supabase-admin';
-import { EVENT_TICKET_PRICES } from '@/lib/event-tickets';
+import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
 import { digest } from '@/lib/sales-security';
 import { paystackFetch } from '@/lib/radio-backend';
 
@@ -17,88 +17,68 @@ function sameOrigin(request: NextRequest) {
   }
 }
 
+function isTicketType(value: string): value is EventTicketType {
+  return Object.prototype.hasOwnProperty.call(EVENT_TICKET_TIERS, value);
+}
+
 export async function POST(request: NextRequest) {
   try {
     if (!sameOrigin(request)) return NextResponse.json({ error: 'Open the event page on this website.' }, { status: 403 });
-    if (!request.headers.get('content-type')?.startsWith('application/json')) {
-      return NextResponse.json({ error: 'Invalid request.' }, { status: 415 });
-    }
+    if (!request.headers.get('content-type')?.startsWith('application/json')) return NextResponse.json({ error: 'Invalid request.' }, { status: 415 });
 
     const input = await request.json();
     const eventId = typeof input.eventId === 'string' ? input.eventId : '';
     const buyerName = typeof input.buyerName === 'string' ? input.buyerName.trim().replace(/\s+/g, ' ') : '';
     const buyerEmail = typeof input.buyerEmail === 'string' ? input.buyerEmail.trim().toLowerCase() : '';
     const buyerPhone = typeof input.buyerPhone === 'string' ? input.buyerPhone.replace(/[\s()-]/g, '') : '';
-    const ticketCount = Number(input.ticketCount) as 1 | 2;
+    const typeInput = typeof input.ticketType === 'string' ? input.ticketType : '';
 
     if (!/^[0-9a-f-]{36}$/i.test(eventId)) return NextResponse.json({ error: 'Select a valid event.' }, { status: 400 });
     if (buyerName.length < 2 || buyerName.length > 120) return NextResponse.json({ error: 'Enter your full name.' }, { status: 400 });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) || buyerEmail.length > 254) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
     if (!/^\+?\d{9,15}$/.test(buyerPhone)) return NextResponse.json({ error: 'Enter a valid phone number.' }, { status: 400 });
-    if (ticketCount !== 1 && ticketCount !== 2) return NextResponse.json({ error: 'Choose one or two tickets.' }, { status: 400 });
+    if (!isTicketType(typeInput)) return NextResponse.json({ error: 'Choose a valid ticket category.' }, { status: 400 });
 
-    const forwardedFor = request.headers.get('x-forwarded-for') || 'unknown';
-    const clientIp = forwardedFor.split(',')[0].trim() || 'unknown';
+    const ticketType = typeInput;
+    const tier = EVENT_TICKET_TIERS[ticketType];
+    const clientIp = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim() || 'unknown';
     await rateLimit(`event-checkout:${digest(clientIp)}`, 8, 900);
 
     const { data: event, error: eventError } = await adminDb()
-      .from('event_ticket_events')
-      .select('id,title,status')
-      .eq('id', eventId)
-      .eq('status', 'published')
-      .maybeSingle();
-
+      .from('event_ticket_events').select('id,title,status').eq('id', eventId).eq('status', 'published').maybeSingle();
     if (eventError) throw new Error('Event availability could not be checked.');
     if (!event) return NextResponse.json({ error: 'This event is not available for ticket purchases.' }, { status: 404 });
 
-    const amountKsh = EVENT_TICKET_PRICES[ticketCount];
+    const amountKsh = tier.amountKsh;
     const reference = `RIENG-${randomUUID()}`;
-    const { data: order, error: orderError } = await adminDb()
-      .from('event_ticket_orders')
-      .insert({
-        event_id: event.id,
-        buyer_name: buyerName,
-        buyer_email: buyerEmail,
-        buyer_phone: buyerPhone,
-        ticket_count: ticketCount,
-        amount_ksh: amountKsh,
-        payment_status: 'pending',
-        paystack_reference: reference,
-      })
-      .select('id')
-      .single();
-
+    const { data: order, error: orderError } = await adminDb().from('event_ticket_orders').insert({
+      event_id: event.id, buyer_name: buyerName, buyer_email: buyerEmail, buyer_phone: buyerPhone,
+      ticket_type: ticketType, ticket_count: tier.ticketCount, amount_ksh: amountKsh,
+      payment_status: 'pending', paystack_reference: reference,
+    }).select('id').single();
     if (orderError || !order) throw new Error('Your ticket order could not be created.');
 
     const response = await paystackFetch('/transaction/initialize', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        email: buyerEmail,
-        amount: amountKsh * 100,
-        currency: 'KES',
-        reference,
-        phone: buyerPhone,
+        email: buyerEmail, amount: amountKsh * 100, currency: 'KES', reference, phone: buyerPhone,
         callback_url: `${request.nextUrl.origin}/events/confirmation?reference=${encodeURIComponent(reference)}`,
         metadata: {
-          event_order_id: order.id,
-          event_id: event.id,
-          ticket_count: ticketCount,
+          event_order_id: order.id, event_id: event.id, ticket_type: ticketType, ticket_count: tier.ticketCount,
           custom_fields: [
             { display_name: 'Event', variable_name: 'event_title', value: event.title },
-            { display_name: 'Tickets', variable_name: 'ticket_count', value: String(ticketCount) },
+            { display_name: 'Ticket category', variable_name: 'ticket_type', value: tier.label },
+            { display_name: 'Tickets', variable_name: 'ticket_count', value: String(tier.ticketCount) },
           ],
         },
         channels: ['card', 'mobile_money', 'ussd', 'bank_transfer'],
       }),
     });
-
     const payload = await response.json().catch(() => null) as { status?: boolean; message?: string; data?: { authorization_url?: string } } | null;
     if (!response.ok || !payload?.status || !payload.data?.authorization_url) {
       await adminDb().from('event_ticket_orders').update({ payment_status: 'failed' }).eq('id', order.id);
       return NextResponse.json({ error: payload?.message || 'Payment could not be started. Please try again.' }, { status: 502 });
     }
-
     return NextResponse.json({ authorizationUrl: payload.data.authorization_url }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The ticket checkout could not be completed.';

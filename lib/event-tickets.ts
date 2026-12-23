@@ -3,10 +3,7 @@ import 'server-only';
 import qrcode from 'qrcode-generator';
 import { radioBackendFetch, radioBackendUrl } from '@/lib/radio-backend';
 
-export const EVENT_TICKET_PRICES = {
-  1: 600,
-  2: 1000,
-} as const;
+export { EVENT_TICKET_TIERS } from '@/lib/event-ticket-tiers';
 
 export function makeEventTicketQrSvg(ticketId: string): string {
   const qr = qrcode(0, 'M');

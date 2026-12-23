@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { adminDb } from '@/lib/supabase-admin';
+import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
 import { makeEventTicketQrSvg, storeEventTicketQr } from '@/lib/event-tickets';
 import { paystackFetch } from '@/lib/radio-backend';
 import { CheckCircle2, CircleAlert, LoaderCircle, Ticket } from 'lucide-react';
@@ -36,6 +37,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
   let state: 'invalid' | 'pending' | 'failed' | 'paid' = 'invalid';
   let message = 'The payment reference is missing or invalid.';
   let eventTitle = '';
+  let ticketTierLabel = '';
   let buyerName = '';
   let amount = 0;
   let tickets: Array<{ id: string; number: number; qrUrl: string }> = [];
@@ -46,7 +48,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
       const db = adminDb();
       const { data: order, error: orderError } = await db
         .from('event_ticket_orders')
-        .select('id,event_id,buyer_name,ticket_count,amount_ksh,payment_status,paystack_reference')
+        .select('id,event_id,buyer_name,ticket_type,ticket_count,amount_ksh,payment_status,paystack_reference')
         .eq('paystack_reference', reference)
         .maybeSingle();
 
@@ -96,6 +98,9 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
           .maybeSingle();
 
         eventTitle = event?.title || 'RIENG event';
+        ticketTierLabel = order.ticket_type && Object.prototype.hasOwnProperty.call(EVENT_TICKET_TIERS, order.ticket_type)
+          ? EVENT_TICKET_TIERS[order.ticket_type as EventTicketType].label
+          : 'Legacy ticket';
         buyerName = order.buyer_name;
         amount = order.amount_ksh;
         state = 'paid';
@@ -143,6 +148,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
               <div className="mt-7 grid gap-3 rounded-2xl border border-white/10 bg-black/40 p-5 sm:grid-cols-2">
                 <div><p className="text-xs uppercase tracking-wider text-white/35">Event</p><p className="mt-1 font-semibold">{eventTitle}</p></div>
                 <div><p className="text-xs uppercase tracking-wider text-white/35">Name</p><p className="mt-1 font-semibold">{buyerName}</p></div>
+                <div><p className="text-xs uppercase tracking-wider text-white/35">Ticket category</p><p className="mt-1 font-semibold">{ticketTierLabel}</p></div>
                 <div><p className="text-xs uppercase tracking-wider text-white/35">Amount paid</p><p className="mt-1 font-semibold">KSh {amount.toLocaleString('en-KE')}</p></div>
                 <div><p className="text-xs uppercase tracking-wider text-white/35">Payment reference</p><p className="mt-1 break-all font-mono text-xs">{reference}</p></div>
               </div>

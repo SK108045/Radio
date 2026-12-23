@@ -16,7 +16,7 @@ export default async function EventTicketAdminPage() {
       .select('id,title,slug,description,venue,starts_at,status,created_at')
       .order('created_at', { ascending: false }),
     db.from('event_ticket_orders')
-      .select('id,buyer_name,buyer_phone,buyer_email,ticket_count,amount_ksh,payment_status,paystack_reference,created_at')
+      .select('id,buyer_name,buyer_phone,buyer_email,ticket_type,ticket_count,amount_ksh,payment_status,paystack_reference,created_at')
       .order('created_at', { ascending: false })
       .limit(200),
     db.from('event_tickets').select('id,status'),
