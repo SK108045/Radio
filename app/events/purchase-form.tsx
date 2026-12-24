@@ -27,8 +27,8 @@ export default function EventPurchaseForm({ eventId, eventTitle }: Props) {
         body: JSON.stringify({ eventId, ticketType, buyerName, buyerEmail, buyerPhone }),
       });
       const payload = await response.json();
-      if (!response.ok || !payload.authorizationUrl) throw new Error(payload.error || 'Payment could not be started. Please try again.');
-      window.location.assign(payload.authorizationUrl);
+      if (!response.ok || !payload.reference) throw new Error(payload.error || 'M-Pesa STK Push could not be started. Please try again.');
+      window.location.assign(`/events/confirmation?reference=${encodeURIComponent(payload.reference)}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Payment could not be started.');
       setPending(false);
@@ -82,7 +82,7 @@ export default function EventPurchaseForm({ eventId, eventTitle }: Props) {
         <form onSubmit={checkout} className="mt-4 space-y-3">
           <label className="block text-xs font-bold uppercase tracking-wider text-white/55">
             Phone number
-            <input type="tel" value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} required minLength={9} maxLength={20} autoComplete="tel" inputMode="tel" placeholder="+254 7XX XXX XXX"
+            <input type="tel" value={buyerPhone} onChange={e => setBuyerPhone(e.target.value)} required minLength={9} maxLength={15} autoComplete="tel" inputMode="tel" placeholder="0712 345 678"
               className="mt-2 h-12 w-full rounded-xl border border-white/10 bg-black px-4 text-sm text-white outline-none placeholder:text-white/25 focus:border-red-500" />
           </label>
           <label className="block text-xs font-bold uppercase tracking-wider text-white/55">
@@ -98,9 +98,9 @@ export default function EventPurchaseForm({ eventId, eventTitle }: Props) {
           {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
           <button type="submit" disabled={pending || buyerName.trim().length < 2 || !buyerEmail.includes('@') || buyerPhone.trim().length < 9}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-4 text-sm font-black uppercase tracking-wider text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50">
-            {pending ? <><LoaderCircle className="h-5 w-5 animate-spin" /> Opening Paystack…</> : `Pay KSh ${tier.amountKsh.toLocaleString('en-KE')}`}
+            {pending ? <><LoaderCircle className="h-5 w-5 animate-spin" /> Sending STK Push…</> : `Send STK · KSh ${tier.amountKsh.toLocaleString('en-KE')}`}
           </button>
-          <p className="text-center text-[10px] leading-relaxed text-white/30">You’ll be redirected to Paystack. QR tickets are issued only after payment is verified.</p>
+          <p className="text-center text-[10px] leading-relaxed text-white/30">An M-Pesa STK prompt will be sent to your phone. Enter your PIN to approve. QR tickets are issued only after payment is verified.</p>
         </form>
       </div>
     </section>

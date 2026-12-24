@@ -53,7 +53,7 @@ export default async function EventsPage() {
               Don’t just hear about it.<span className="mt-2 block text-red-500">Be there.</span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-white/55">
-              Discover upcoming RIENG experiences and secure your entry online. Your QR ticket is issued once Paystack confirms your payment.
+              Discover upcoming RIENG experiences and secure your entry online. Your QR ticket is issued once your M-Pesa payment is confirmed.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -90,7 +90,7 @@ export default async function EventsPage() {
                   </div>
                   <div className="mt-8 rounded-xl border border-white/10 bg-black/40 p-4">
                     <p className="text-sm font-semibold text-white">Ready to come through?</p>
-                    <p className="mt-1 text-xs leading-relaxed text-white/45">Choose your ticket category on the right. We’ll ask for your phone number before sending you to Paystack.</p>
+                    <p className="mt-1 text-xs leading-relaxed text-white/45">Choose a ticket category, enter your details and we’ll send an M-Pesa STK push to your phone.</p>
                   </div>
                 </div>
                 <div className="border-t border-white/10 p-4 sm:p-6 lg:border-l lg:border-t-0">
@@ -103,7 +103,7 @@ export default async function EventsPage() {
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
           {[
             ['01', 'Choose tickets', 'Pick your entry, VIP, couple, group or table category.'],
-            ['02', 'Pay securely', 'Complete payment through Paystack.'],
+            ['02', 'Pay securely', 'Approve the M-Pesa STK push on your phone.'],
             ['03', 'Show your QR', 'Each admission gets its own QR code, scanned at the entrance.'],
           ].map(([number, title, description]) => (
             <div key={number} className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">

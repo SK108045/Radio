@@ -77,7 +77,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
         state = payment.status === 'failed' ? 'failed' : 'pending';
         message = payment.status === 'failed'
           ? 'Paystack reports that this payment did not complete. No tickets have been issued.'
-          : 'Payment is not yet confirmed. Refresh this page after completing payment.';
+          : 'M-Pesa has not confirmed the payment yet. Approve the STK prompt on your phone; this page checks again automatically.';
       } else {
         const ticketIds = Array.from({ length: order.ticket_count }, () => randomUUID());
         const { data: issued, error: issueError } = await db.rpc('event_ticket_issue_order', {
@@ -130,7 +130,9 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
   }
 
   return (
-    <main className="min-h-screen bg-[#050505] px-4 py-12 text-white">
+    <>
+      {state === 'pending' && <meta httpEquiv="refresh" content="5" />}
+      <main className="min-h-screen bg-[#050505] px-4 py-12 text-white">
       <div className="mx-auto max-w-3xl">
         <Link href="/events" className="text-xs font-bold uppercase tracking-[0.2em] text-white/40 hover:text-white">← RIENG events</Link>
         <div className="mt-8 rounded-3xl border border-white/10 bg-[#101010] p-6 sm:p-10">
@@ -181,6 +183,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
           )}
         </div>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
