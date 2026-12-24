@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowRight, LoaderCircle, Ticket, X } from 'lucide-react';
-import { EVENT_GATE_TIER, EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
+import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
 
-type Props = { eventId: string; eventTitle: string };
+type Props = { eventId: string; eventTitle: string; showPaymentTest: boolean };
 const ONLINE_TIERS: EventTicketType[] = ['advance', 'couple', 'vip', 'group_of_5', 'table_of_5'];
 
-export default function EventPurchaseForm({ eventId, eventTitle }: Props) {
+export default function EventPurchaseForm({ eventId, eventTitle, showPaymentTest }: Props) {
   const [ticketType, setTicketType] = useState<EventTicketType>('advance');
   const [modalOpen, setModalOpen] = useState(false);
   const [buyerName, setBuyerName] = useState('');
@@ -92,13 +92,24 @@ export default function EventPurchaseForm({ eventId, eventTitle }: Props) {
               </button>
             );
           })}
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-200">Gate entry</span>
-              <span className="text-xl font-black text-white">KSh {EVENT_GATE_TIER.amountKsh.toLocaleString('en-KE')}</span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed text-amber-100/60">{EVENT_GATE_TIER.description} Gate tickets are not available through online checkout.</p>
-          </div>
+{showPaymentTest && (
+            <button
+              key="payment_test"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => openCheckout('payment_test')}
+              className="group flex min-h-24 w-full items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-4 text-left transition hover:border-amber-400 hover:bg-amber-500/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <span>
+                <span className="block text-xs font-black uppercase tracking-wider text-amber-200">Staff payment test</span>
+                <span className="mt-1 block text-3xl font-black text-white">KSh 3</span>
+                <span className="mt-1 block text-xs text-white/45">One test admission · staff login required</span>
+              </span>
+              <span className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-amber-500 px-4 text-xs font-black uppercase tracking-wider text-black transition group-hover:bg-amber-400">
+                Test checkout <ArrowRight className="h-4 w-4" />
+              </span>
+            </button>
+          )}
         </div>
       </section>
 

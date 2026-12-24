@@ -47,6 +47,49 @@ export default async function DashboardPage() {
     db.from('tracks').select('id,title,description,price_ksh,sales_status').eq('artist_id',session.artistId).order('created_at',{ascending:false}).then(requireData),
   ])
   const total = sales.reduce((sum,row)=>sum+Number(row.amount),0)
+  const { data: eventLinks, error: eventLinksError } = await db
+    .from('event_ticket_event_artists')
+    .select('event_id')
+    .eq('artist_id', session.artistId)
+  if (eventLinksError) throw new Error('Your event ticket totals could not be loaded.')
+
+  const eventIds = (eventLinks || []).map(link => link.event_id)
+  let artistEventStats: Array<{
+    id: string
+    title: string
+    ticketsBooked: number
+    pendingAdmissions: number
+    checkedIn: number
+  }> = []
+
+  if (eventIds.length) {
+    const { data: linkedEvents, error: linkedEventsError } = await db
+      .from('event_ticket_events')
+      .select('id,title')
+      .in('id', eventIds)
+      .order('title', { ascending: true })
+    if (linkedEventsError) throw new Error('Your event ticket totals could not be loaded.')
+
+    artistEventStats = await Promise.all((linkedEvents || []).map(async event => {
+      const [ticketResult, pendingResult] = await Promise.all([
+        db.from('event_tickets').select('status').eq('event_id', event.id),
+        db.from('event_ticket_orders').select('ticket_count')
+          .eq('event_id', event.id).eq('payment_status', 'pending'),
+      ])
+      if (ticketResult.error || pendingResult.error) {
+        throw new Error('Your event ticket totals could not be loaded.')
+      }
+      const ticketRows = ticketResult.data || []
+      return {
+        id: event.id,
+        title: event.title,
+        ticketsBooked: ticketRows.filter(ticket => ticket.status !== 'cancelled').length,
+        pendingAdmissions: (pendingResult.data || []).reduce((sum, order) => sum + order.ticket_count, 0),
+        checkedIn: ticketRows.filter(ticket => ticket.status === 'redeemed').length,
+      }
+    }))
+  }
+
   const titles = new Map(tracks.map(t=>[t.id,t.title]))
   const visibleTracks = tracks.filter(t=>t.sales_status!=='archived')
   const testTracks = session.isTest ? visibleTracks.filter(t=>t.sales_status==='ready') : []
@@ -56,6 +99,20 @@ export default async function DashboardPage() {
     <main className="pt-20 p-4 md:p-8"><SalesRefresh />
       <h1 className="text-4xl font-bold mt-8">{session.stageName}</h1>
       <p className="text-muted-foreground mt-2 mb-8">Music and confirmed sales</p>
+      {artistEventStats.length > 0 && <section className="mb-8">
+        <h2 className="text-2xl font-bold mb-2">Your event ticket bookings</h2>
+        <p className="text-sm text-muted-foreground mb-5">Confirmed tickets are counted only after payment succeeds and QR tickets are issued.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {artistEventStats.map(event => <div key={event.id} className="rounded-xl border bg-card p-5">
+            <p className="font-semibold">{event.title}</p>
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              <div><p className="text-xs text-muted-foreground">Tickets booked</p><p className="mt-1 text-2xl font-bold tabular-nums">{event.ticketsBooked}</p></div>
+              <div><p className="text-xs text-muted-foreground">Pending</p><p className="mt-1 text-2xl font-bold tabular-nums">{event.pendingAdmissions}</p></div>
+              <div><p className="text-xs text-muted-foreground">Checked in</p><p className="mt-1 text-2xl font-bold tabular-nums">{event.checkedIn}</p></div>
+            </div>
+          </div>)}
+        </div>
+      </section>}
       {session.isTest && <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 mb-8">
         <p className="font-semibold">Test artist portal</p>
         <p className="text-sm text-muted-foreground mt-2">Your published uploads appear on the public DJ sales page and as sales cards here. You can use a KSh 1 track to try preview, payment, playback, and sales reporting. M-Pesa payments are real charges.</p>

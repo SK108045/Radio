@@ -63,11 +63,11 @@ export async function setSalesManagerSession() {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    path: '/sales/artist-manager',
+    path: '/',
     maxAge: SESSION_TTL_SECONDS,
   })
 }
 
 export async function clearSalesManagerSession() {
-  ;(await cookies()).delete({ name: COOKIE_NAME, path: '/sales/artist-manager' })
+  ;(await cookies()).delete({ name: COOKIE_NAME, path: '/' })
 }

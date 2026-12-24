@@ -3,6 +3,7 @@ import Footer from '@/components/Footer';
 import Image from 'next/image';
 import { adminDb } from '@/lib/supabase-admin';
 import EventPurchaseForm from './purchase-form';
+import { hasSalesManagerSession } from '@/lib/sales-manager-auth';
 import { CalendarDays, MapPin, Ticket } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +28,11 @@ function eventTime(value: string | null) {
   return time === '00:00' ? 'Time to be announced' : time;
 }
 
-export default async function EventsPage() {
+type PageProps = { searchParams: Promise<{ test?: string }> };
+
+export default async function EventsPage({ searchParams }: PageProps) {
+  const query = await searchParams;
+  const showPaymentTest = query.test === '1' && await hasSalesManagerSession();
   let events: EventRecord[] = [];
   try {
     const { data, error } = await adminDb().from('event_ticket_events')
@@ -94,7 +99,7 @@ export default async function EventsPage() {
                   </div>
                 </div>
                 <div className="border-t border-white/10 p-4 sm:p-6 lg:border-l lg:border-t-0">
-                  <EventPurchaseForm eventId={event.id} eventTitle={event.title} />
+                  <EventPurchaseForm eventId={event.id} eventTitle={event.title} showPaymentTest={showPaymentTest} />
                 </div>
               </article>
             ))}

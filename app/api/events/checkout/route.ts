@@ -4,6 +4,7 @@ import { adminDb, rateLimit } from '@/lib/supabase-admin';
 import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tiers';
 import { digest } from '@/lib/sales-security';
 import { paystackFetch } from '@/lib/radio-backend';
+import { hasSalesManagerSession } from '@/lib/sales-manager-auth';
 
 export const runtime = 'nodejs';
 
@@ -49,6 +50,9 @@ export async function POST(request: NextRequest) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) || buyerEmail.length > 254) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
     if (!buyerPhone) return NextResponse.json({ error: 'Enter a valid Safaricom M-Pesa number, e.g. 0712345678.' }, { status: 400 });
     if (!isTicketType(typeInput)) return NextResponse.json({ error: 'Choose a valid ticket category.' }, { status: 400 });
+    if (typeInput === 'payment_test' && !await hasSalesManagerSession()) {
+      return NextResponse.json({ error: 'The low-value payment test is restricted to RIENG staff.' }, { status: 403 });
+    }
 
     const ticketType = typeInput;
     const tier = EVENT_TICKET_TIERS[ticketType];
