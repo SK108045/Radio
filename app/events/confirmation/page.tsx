@@ -6,6 +6,7 @@ import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tie
 import { makeEventTicketQrSvg, storeEventTicketQr } from '@/lib/event-tickets';
 import { paystackFetch } from '@/lib/radio-backend';
 import { CheckCircle2, CircleAlert, LoaderCircle, Ticket } from 'lucide-react';
+import AutoDownloadTickets from './auto-download-tickets';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -161,6 +162,7 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
                   <span className="mt-2 block text-xs text-amber-100/60">These QR codes can still be scanned at the gate, but the Cloudflare copy needs to be restored.</span>
                 </div>
               )}
+              {tickets.length > 0 && <AutoDownloadTickets reference={reference} ticketCount={tickets.length} />}
               {tickets.length > 0 && (
                 <div className="mt-7 grid gap-4 sm:grid-cols-2">
                   {tickets.map(ticket => (
@@ -168,9 +170,6 @@ export default async function EventConfirmationPage({ searchParams }: PageProps)
                       <p className="text-xs font-black uppercase tracking-[0.18em] text-black/45">Entry ticket {ticket.number}</p>
                       <img src={ticket.qrUrl} alt={`QR code for ticket ${ticket.number}`} className="mx-auto mt-3 h-52 w-52" />
                       <p className="mt-2 break-all font-mono text-[10px] text-black/45">{ticket.id}</p>
-                      <a href={ticket.qrUrl} download={`rieng-ticket-${ticket.number}.svg`} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-xs font-bold text-white">
-                        <Ticket className="h-3.5 w-3.5" /> Download QR
-                      </a>
                     </div>
                   ))}
                 </div>
