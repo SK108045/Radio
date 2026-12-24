@@ -9,7 +9,7 @@ type Props = {
 };
 
 export default function AutoDownloadTickets({ reference, ticketCount }: Props) {
-  const [status, setStatus] = useState('Preparing your QR ticket download…');
+  const [status, setStatus] = useState('Preparing your PNG ticket download…');
   const downloadUrl = `/api/events/ticket-download?reference=${encodeURIComponent(reference)}`;
 
   useEffect(() => {
@@ -17,7 +17,7 @@ export default function AutoDownloadTickets({ reference, ticketCount }: Props) {
 
     try {
       if (window.sessionStorage.getItem(storageKey) === 'started') {
-        setStatus('Your QR download was already started in this tab.');
+        setStatus('Your ticket download was already started in this tab.');
         return;
       }
     } catch {
@@ -39,7 +39,7 @@ export default function AutoDownloadTickets({ reference, ticketCount }: Props) {
         // The manual download link remains available below.
       }
 
-      setStatus('Your QR download has started. Check your browser downloads.');
+      setStatus('Your PNG ticket download has started. Check your browser downloads.');
     }, 800);
 
     return () => window.clearTimeout(timer);
@@ -51,8 +51,8 @@ export default function AutoDownloadTickets({ reference, ticketCount }: Props) {
         <p className="text-sm font-bold text-emerald-200">{status}</p>
         <p className="mt-1 text-xs leading-relaxed text-emerald-100/55">
           {ticketCount === 1
-            ? 'Your ticket QR is downloading as an SVG image.'
-            : `All ${ticketCount} ticket QR images are bundled in one ZIP download.`}
+            ? 'Your ticket QR is downloading as a PNG image.'
+            : `All ${ticketCount} ticket QR images are bundled as PNG files in one ZIP download.`}
         </p>
       </div>
       <a
@@ -60,7 +60,7 @@ export default function AutoDownloadTickets({ reference, ticketCount }: Props) {
         download
         className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-black uppercase tracking-wider text-black transition hover:bg-emerald-400"
       >
-        <Download className="h-4 w-4" /> Download again
+        <Download className="h-4 w-4" /> Download PNG
       </a>
     </div>
   );
