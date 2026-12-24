@@ -23,9 +23,10 @@ function isTicketType(value: string): value is EventTicketType {
 
 function normalizeMpesaPhone(value: string) {
   const digits = value.replace(/\D/g, '');
-  if (/^0[17]\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
-  if (/^[17]\d{8}$/.test(digits)) return `254${digits}`;
-  if (/^254[17]\d{8}$/.test(digits)) return digits;
+  // Paystack's Kenya M-Pesa guide recommends the international +254 format.
+  if (/^0[17]\d{8}$/.test(digits)) return `+254${digits.slice(1)}`;
+  if (/^[17]\d{8}$/.test(digits)) return `+254${digits}`;
+  if (/^254[17]\d{8}$/.test(digits)) return `+${digits}`;
   return '';
 }
 
