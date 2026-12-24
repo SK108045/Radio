@@ -1,14 +1,13 @@
 import { Buffer } from 'node:buffer';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/supabase-admin';
-import { makeEventTicketQrSvg } from '@/lib/event-tickets';
+import { makeEventTicketQrPng } from '@/lib/event-tickets';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type TicketRow = { id: string; ticket_number: number };
-
-type SvgFile = { name: string; content: Buffer };
+type PngFile = { name: string; content: Buffer };
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -26,8 +25,8 @@ function crc32(data: Buffer) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// A small ZIP writer using the STORE method keeps the original SVG files intact.
-function makeZip(files: SvgFile[]) {
+// Keep multiple-ticket downloads as a ZIP, now containing real PNG image files.
+function makeZip(files: PngFile[]) {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let localOffset = 0;
@@ -121,16 +120,17 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'The issued ticket records are incomplete. Please contact RIENG support.' }, { status: 409 });
     }
 
-    const files = tickets.map(ticket => ({
-      name: `rieng-ticket-${String(ticket.ticket_number).padStart(2, '0')}-${ticket.id}.svg`,
-      content: Buffer.from(makeEventTicketQrSvg(ticket.id), 'utf8'),
+    const files: PngFile[] = tickets.map(ticket => ({
+      name: `rieng-ticket-${String(ticket.ticket_number).padStart(2, '0')}.png`,
+      content: makeEventTicketQrPng(ticket.id),
     }));
 
     if (files.length === 1) {
       return new NextResponse(files[0].content, {
         headers: {
-          'Content-Type': 'image/svg+xml; charset=utf-8',
-          'Content-Disposition': `attachment; filename="rieng-ticket-${tickets[0].id}.svg"`,
+          'Content-Type': 'image/png',
+          'Content-Disposition': `attachment; filename="rieng-ticket-${tickets[0].ticket_number}.png"`,
+          'Content-Length': String(files[0].content.length),
           'Cache-Control': 'private, no-store, max-age=0',
           'X-Content-Type-Options': 'nosniff',
         },
@@ -148,7 +148,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('RIENG ticket QR download failed:', error);
-    return NextResponse.json({ error: 'Your QR ticket download could not be prepared. Please try again.' }, { status: 500 });
+    console.error('RIENG ticket PNG download failed:', error);
+    return NextResponse.json({ error: 'Your PNG ticket download could not be prepared. Please try again.' }, { status: 500 });
   }
 }
