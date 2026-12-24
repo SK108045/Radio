@@ -28,11 +28,8 @@ function eventTime(value: string | null) {
   return time === '00:00' ? 'Time to be announced' : time;
 }
 
-type PageProps = { searchParams: Promise<{ test?: string }> };
-
-export default async function EventsPage({ searchParams }: PageProps) {
-  const query = await searchParams;
-  const showPaymentTest = query.test === '1' && await hasSalesManagerSession();
+export default async function EventsPage() {
+  const showPaymentTest = await hasSalesManagerSession();
   let events: EventRecord[] = [];
   try {
     const { data, error } = await adminDb().from('event_ticket_events')
