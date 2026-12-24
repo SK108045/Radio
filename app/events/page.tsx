@@ -3,7 +3,6 @@ import Footer from '@/components/Footer';
 import Image from 'next/image';
 import { adminDb } from '@/lib/supabase-admin';
 import EventPurchaseForm from './purchase-form';
-import { hasSalesManagerSession } from '@/lib/sales-manager-auth';
 import { CalendarDays, MapPin, Ticket } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +28,7 @@ function eventTime(value: string | null) {
 }
 
 export default async function EventsPage() {
-  const showPaymentTest = await hasSalesManagerSession();
+  const showPaymentTest = true;
   let events: EventRecord[] = [];
   try {
     const { data, error } = await adminDb().from('event_ticket_events')
