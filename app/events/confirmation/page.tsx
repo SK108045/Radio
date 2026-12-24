@@ -6,7 +6,7 @@ import { EVENT_TICKET_TIERS, type EventTicketType } from '@/lib/event-ticket-tie
 import { makeEventTicketQrSvg, storeEventTicketQr } from '@/lib/event-tickets';
 import { paystackFetch } from '@/lib/radio-backend';
 import { CheckCircle2, CircleAlert, LoaderCircle, Ticket } from 'lucide-react';
-import AutoDownloadTickets from './auto-download-tickets';
+import AutoDownloadTickets from '../auto-download-tickets';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
