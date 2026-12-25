@@ -50,7 +50,7 @@ export const SHOW_SCHEDULE: ShowScheduleItem[] = [
     host: 'inkmatic',
     schedule: 'Every day | 3:00 PM - 6:00 PM',
     description: 'High-energy dancehall for the afternoon: riddims, club records, throwbacks and fresh Caribbean heat.',
-    image: '/shows/gengetone.webp',
+    image: '/shows/dancehall.webp',
     color: 'from-purple-500/20 to-transparent',
     features: ['Dancehall', 'Riddims', 'Club Anthems', 'Dubplates'],
     startMinute: 900,
