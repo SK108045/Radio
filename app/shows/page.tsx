@@ -20,11 +20,13 @@ const upcomingSportsShow = {
 const dailyShows = [...SHOW_SCHEDULE, upcomingSportsShow]
 
 const weekendShows = ['Saturday', 'Sunday'].flatMap((day) =>
-  SHOW_SCHEDULE.map((show) => ({
-    ...show,
-    day,
-    schedule: show.schedule.replace('Every day | ', ''),
-  })),
+  SHOW_SCHEDULE
+    .filter((show) => !show.days || show.days.includes(day === 'Saturday' ? 6 : 0))
+    .map((show) => ({
+      ...show,
+      day,
+      schedule: show.schedule.replace(/^(Every day|Saturday|Sunday) \| /, ''),
+    })),
 )
 
 function PremiumWeekendAccordion() {
@@ -37,7 +39,7 @@ function PremiumWeekendAccordion() {
   const [mounted, setMounted] = useState(false)
   const [currentHour, setCurrentHour] = useState(getNairobiClock().hour)
   const [currentMinute, setCurrentMinute] = useState(getNairobiClock().minute)
-  const [currentDay, setCurrentDay] = useState(new Date().getDay())
+  const [currentDay, setCurrentDay] = useState(getNairobiClock().day)
 
   useEffect(() => {
     setMounted(true)
@@ -46,7 +48,7 @@ function PremiumWeekendAccordion() {
       const nairobiTime = getNairobiClock(now)
       setCurrentHour(nairobiTime.hour)
       setCurrentMinute(nairobiTime.minute)
-      setCurrentDay(now.getDay())
+      setCurrentDay(nairobiTime.day)
     }, 60000)
     return () => clearInterval(interval)
   }, [])
@@ -281,9 +283,10 @@ export default function ShowsPage() {
 
   useEffect(() => {
     const now = new Date()
-    setCurrentHour(now.getHours())
-    setCurrentMinute(now.getMinutes())
-    setCurrentDay(now.getDay())
+    const nairobiTime = getNairobiClock(now)
+    setCurrentHour(nairobiTime.hour)
+    setCurrentMinute(nairobiTime.minute)
+    setCurrentDay(nairobiTime.day)
     setMounted(true)
   }, [])
 

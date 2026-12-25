@@ -8,6 +8,7 @@ export type ShowScheduleItem = {
   features: string[]
   startMinute: number
   endMinute: number
+  days?: number[] // JavaScript weekday values: Sunday = 0, Saturday = 6
 }
 
 // Keep frequently rendered show artwork local so the global player does not consume Supabase Storage egress.
@@ -33,6 +34,18 @@ export const SHOW_SCHEDULE: ShowScheduleItem[] = [
     features: ['Bensoul', 'Nviiri', 'Otile Brown', 'Sauti Sol'],
     startMinute: 540,
     endMinute: 720,
+  },
+  {
+    title: 'Gengewo',
+    host: 'RIENG',
+    schedule: 'Saturday | 12:00 PM - 3:00 PM',
+    description: 'A dedicated Saturday session for Gengewo, bringing the sound and culture to the RIENG weekend lineup.',
+    image: 'https://dkmdvhzdixefykoojhgt.supabase.co/storage/v1/object/sign/Swat-Metro-Stunna/Gengewo.png?token=eyJraWQiOiI1NTUxYTk2MC04YjVhLTRkNjEtOTJkMS1jMjVkNWNlY2IxMDMiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJTd2F0LU1ldHJvLVN0dW5uYS9HZW5nZXdvLnBuZyIsInNjb3BlIjoiZG93bmxvYWQiLCJpYXQiOjE3OTgyMTU4NDMsImV4cCI6MTgyOTc1MTg0M30.g_GAxi2pXChOIbDXzYrX8m0JQQb06uiEf6uhebBEBiY',
+    color: 'from-orange-500/20 to-transparent',
+    features: ['Gengewo', 'Gengewuoo', 'Gengetone'],
+    startMinute: 720,
+    endMinute: 900,
+    days: [6],
   },
   {
     title: 'Gengewuoo / Gengetone / Arbantone',
