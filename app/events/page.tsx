@@ -139,6 +139,7 @@ export default async function EventsPage() {
                 title="Event venue location on Google Maps"
                 src="https://www.google.com/maps?q=-1.2116201%2C36.8898468&output=embed"
                 className="h-full min-h-[280px] w-full border-0"
+                style={{ filter: 'invert(0.92) hue-rotate(180deg) saturate(0.7) contrast(0.9)' }}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
                 allowFullScreen
