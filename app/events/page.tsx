@@ -3,7 +3,7 @@ import Footer from '@/components/Footer';
 import Image from 'next/image';
 import { adminDb } from '@/lib/supabase-admin';
 import EventPurchaseForm from './purchase-form';
-import { CalendarDays, MapPin, Ticket } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, MapPin, Ticket } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,6 +114,38 @@ export default async function EventsPage() {
             </div>
           ))}
         </div>
+
+        <section aria-labelledby="event-location-title" className="mt-12 overflow-hidden rounded-3xl border border-red-500/20 bg-gradient-to-br from-[#170909] via-[#0d0d0d] to-[#090909] shadow-[0_24px_80px_rgba(127,29,29,0.14)]">
+          <div className="grid md:grid-cols-[0.9fr_1.1fr]">
+            <div className="flex flex-col items-start justify-center p-6 sm:p-9">
+              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.22em] text-red-300">
+                <MapPin className="h-3.5 w-3.5" /> Event location
+              </div>
+              <h2 id="event-location-title" className="mt-5 text-3xl font-black uppercase tracking-tight sm:text-4xl">Find the venue</h2>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/55">
+                The event location is pinned on the map. Open it in Google Maps to get directions.
+              </p>
+              <a
+                href="https://www.google.com/maps/place/1%C2%B012'41.8%22S+36%C2%B053'23.5%22E/@-1.2116201,36.8872719,17z/data=!3m1!4b1!4m4!3m3!8m2!3d-1.2116201!4d36.8898468?hl=en&entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-7 inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-xs font-black uppercase tracking-[0.12em] text-white transition-colors hover:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d0d0d]"
+              >
+                Open in Google Maps <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+            <div className="min-h-[260px] border-t border-white/10 md:border-l md:border-t-0">
+              <iframe
+                title="Event venue location on Google Maps"
+                src="https://www.google.com/maps?q=-1.2116201%2C36.8898468&output=embed"
+                className="h-full min-h-[280px] w-full border-0"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </section>
       </section>
       <Footer />
     </main>
